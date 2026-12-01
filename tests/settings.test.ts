@@ -571,3 +571,20 @@ test("parentalPin and lockedCategoryKeys are validated, persisted, and fall back
   assert.equal(reloaded.useSettings.getState().parentalPin, "");
   assert.deepEqual(reloaded.useSettings.getState().lockedCategoryKeys, []);
 });
+
+test("themeId defaults to aqua, persists reely, and falls back on invalid values", async () => {
+  const { useSettings, THEMES } = await load();
+  assert.deepEqual(
+    THEMES.map((t) => t.id),
+    ["aqua", "reely"],
+  );
+  assert.equal(useSettings.getState().themeId, "aqua");
+
+  useSettings.getState().set("themeId", "reely");
+  const written = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+  assert.equal(written.themeId, "reely");
+
+  localStorage.setItem(KEY, JSON.stringify({ themeId: "unknown-theme" }));
+  const reloaded = await load();
+  assert.equal(reloaded.useSettings.getState().themeId, "aqua");
+});

@@ -6,6 +6,8 @@ import {
   type SubtitleStyle,
   SUBTITLE_POSITIONS,
   type SubtitlePosition,
+  THEMES,
+  type ThemeId,
   useSettings,
 } from "../../stores/settings";
 import { useChannels } from "../../stores/channels";
@@ -16,6 +18,10 @@ import { LanguagePicker } from "../LanguagePicker";
 export function Appearance() {
   const s = useSettings();
   const { t } = useLocale();
+  const themeOptions = THEMES.map((option) => ({
+    ...option,
+    label: t(option.label),
+  }));
   const fontOptions = FONT_SIZES.map((option) => ({
     ...option,
     label:
@@ -69,6 +75,14 @@ export function Appearance() {
             s.set("locale", id);
             if (s.sortAlphabetically) void load();
           }}
+        />
+      </Row>
+      <Row label={t("settings.theme")} hint={t("settings.themeHint")}>
+        <Choice
+          label={t("settings.theme")}
+          options={themeOptions}
+          value={s.themeId}
+          onChange={(id) => s.set("themeId", id as ThemeId)}
         />
       </Row>
       {/*

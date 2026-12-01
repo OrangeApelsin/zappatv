@@ -2282,11 +2282,11 @@ html[dir="rtl"] .pair-step b {
   white-space: nowrap;
 }
 .home-tile.focused {
-  background: rgba(56, 139, 253, 0.32);
-  border-color: rgba(56, 189, 248, 0.9);
-  color: #ffffff;
+  background: var(--focus-tint-strong);
+  border-color: var(--focus-border-strong);
+  color: var(--text);
   transform: scale(1.04);
-  box-shadow: 0 16px 40px rgba(0, 194, 255, 0.25), inset 0 0 20px rgba(56, 189, 248, 0.12);
+  box-shadow: var(--focus-glow-lg);
   z-index: 2;
 }
 .home-tile.focused .home-tile-icon {
@@ -2341,10 +2341,10 @@ html[dir="rtl"] .pair-step b {
   height: 24px;
 }
 .home-btn.focused {
-  background: rgba(56, 139, 253, 0.28);
-  border-color: rgba(56, 189, 248, 0.85);
-  color: #ffffff;
-  box-shadow: 0 8px 24px rgba(0, 194, 255, 0.25), inset 0 0 16px rgba(56, 189, 248, 0.12);
+  background: var(--focus-tint);
+  border-color: var(--focus-border);
+  color: var(--text);
+  box-shadow: var(--focus-glow);
 }
 .remote-setup {
   display: flex;
@@ -6587,10 +6587,10 @@ html[dir="rtl"] .vod-load-stage { text-align: left; }
 #view-vod-details .media-play-action:focus,
 #view-vod-details .vod-modal-favourite:focus {
   outline: none;
-  background: rgba(56, 139, 253, 0.28);
-  border-color: rgba(56, 189, 248, 0.85);
-  color: #ffffff;
-  box-shadow: 0 8px 24px rgba(0, 194, 255, 0.25), inset 0 0 16px rgba(56, 189, 248, 0.12);
+  background: var(--focus-tint);
+  border-color: var(--focus-border);
+  color: var(--text);
+  box-shadow: var(--focus-glow);
   transform: scale(1.02);
 }
 #view-vod-details .media-side-actions .btn:focus .icon,
@@ -6676,10 +6676,10 @@ html[dir="rtl"] .vod-load-stage { text-align: left; }
 .episode-resume-modal .btn:focus,
 .episode-resume-modal .btn.focused {
   outline: none;
-  background: rgba(56, 139, 253, 0.28);
-  border-color: rgba(56, 189, 248, 0.85);
-  color: #ffffff;
-  box-shadow: 0 8px 24px rgba(0, 194, 255, 0.25), inset 0 0 16px rgba(56, 189, 248, 0.12);
+  background: var(--focus-tint);
+  border-color: var(--focus-border);
+  color: var(--text);
+  box-shadow: var(--focus-glow);
   transform: scale(1.02);
 }
 .episode-resume-modal .btn .icon {
@@ -6808,7 +6808,7 @@ html[dir="rtl"] .vod-search { right:50px; left:96px; }
   padding: 18px 28px;
   border-radius: 20px;
   border: 2px solid var(--accent, #388bfd);
-  background: rgba(56, 139, 253, 0.14);
+  background: var(--accent-wash);
   color: var(--text, #ffffff);
   cursor: pointer;
   text-align: left;
@@ -6816,10 +6816,10 @@ html[dir="rtl"] .vod-search { right:50px; left:96px; }
 }
 html[dir="rtl"] .home-now-playing { text-align: right; }
 .home-now-playing.focused {
-  background: rgba(56, 139, 253, 0.28);
-  border-color: rgba(56, 189, 248, 0.85);
-  color: #ffffff;
-  box-shadow: 0 12px 32px rgba(0, 194, 255, 0.25), inset 0 0 24px rgba(56, 189, 248, 0.15);
+  background: var(--focus-tint);
+  border-color: var(--focus-border);
+  color: var(--text);
+  box-shadow: var(--focus-glow);
   transform: scale(1.01);
 }
 .home-now-playing-inner {
@@ -6835,7 +6835,7 @@ html[dir="rtl"] .home-now-playing-inner > * + * { margin-left: 0; margin-right: 
   flex-shrink: 0;
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(56, 139, 253, 0.28);
+  background: var(--focus-tint);
   font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -7034,7 +7034,7 @@ html[dir="rtl"] #upNextCard.up-next-prompt {
 #upNextCard #playNowBtn.focused {
   border-color: var(--focus, #388bfd);
   transform: scale(1.04);
-  box-shadow: 0 0 0 3px rgba(56, 139, 253, 0.45);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .up-next-thumb-img {
@@ -7149,9 +7149,9 @@ html[dir="rtl"] .up-next-meta {
 #upNextCard #cancelNextBtn.focused {
   border-color: var(--focus, #388bfd);
   color: var(--text, #ffffff);
-  background: rgba(56, 139, 253, 0.15);
+  background: var(--focus-tint);
   transform: scale(1.04);
-  box-shadow: 0 0 0 3px rgba(56, 139, 253, 0.45);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 /* ---- Parental PIN Modal & Controls (TICKET-2189) ----------------------- */
@@ -7314,4 +7314,36 @@ html[dir="rtl"] .up-next-meta {
   justify-content: center;
   color: var(--accent, #00d2ff);
   margin-inline-start: 6px;
+}
+
+/* ---- Reely Midnight Theme Hover & Focus Accent (#5EEAD4) ---------------- */
+html[data-theme="reely"] .btn:hover,
+html[data-theme="reely"] .chip:hover,
+html[data-theme="reely"] .switch:hover,
+html[data-theme="reely"] .option-picker-current:hover,
+html[data-theme="reely"] .option-picker-option:hover,
+html[data-theme="reely"] .vod-tab:hover,
+html[data-theme="reely"] .vod-cat:hover,
+html[data-theme="reely"] .sr-season:hover,
+html[data-theme="reely"] .sr-ep:hover,
+html[data-theme="reely"] .row:hover,
+html[data-theme="reely"] .home-btn:hover,
+html[data-theme="reely"] .home-now-playing:hover,
+html[data-theme="reely"] .pin-keypad-btn:hover {
+  background: var(--hover-accent);
+  color: var(--hover-text);
+  border-color: var(--hover-accent);
+}
+html[data-theme="reely"] .home-tile:hover {
+  border-color: var(--hover-accent);
+  box-shadow: var(--focus-glow-lg);
+}
+html[data-theme="reely"] .vod-tile:hover .vod-poster {
+  border-color: var(--hover-accent);
+  box-shadow: 0 0 0 4px var(--hover-accent), 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+html[data-theme="reely"] .vod-cat:hover .vod-cat-count,
+html[data-theme="reely"] .sr-ep:hover .sr-ep-sub,
+html[data-theme="reely"] .sr-ep:hover .sr-ep-num {
+  color: var(--hover-text);
 }

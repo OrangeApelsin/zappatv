@@ -31,3 +31,19 @@ describe("Aqua Translucent Flagship Theme (TICKET-801)", () => {
     expect(tokensCss).toContain("inset 0 0 0 1px rgba(76, 141, 255, 0.16)");
   });
 });
+
+describe("Reely Midnight Theme & #5EEAD4 Hover/Focus (TICKET-2601)", () => {
+  const tokensCss = readFileSync("src/styles/tokens.css", "utf8");
+  const appCss = readFileSync("src/styles/app.css", "utf8");
+
+  test("defines Reely Midnight colors from docs/theme.md and #5EEAD4 hover/focus accent", () => {
+    expect(tokensCss).toContain('html[data-theme="reely"]');
+    expect(tokensCss).toContain("--bg: #0b0a14;");
+    expect(tokensCss).toContain("--bg-2: #161526;");
+    expect(tokensCss).toContain("--accent: #ff2a7a;");
+    expect(tokensCss).toContain("--focus: #5eead4;");
+    expect(tokensCss).toContain("--hover-accent: #5eead4;");
+    expect(tokensCss).toContain("--on-focus: #0b0a14;");
+    expect(appCss).toContain('html[data-theme="reely"]');
+  });
+});
