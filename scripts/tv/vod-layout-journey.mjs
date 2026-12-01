@@ -142,12 +142,8 @@ export async function runVodLayouts({
       ))
     )
       throw new Error("Grid caption escapes its own poster-width box");
-    if (
-      !(await ev(
-        "(function(){var hint=document.querySelector('.vod-favourite-hint'),target=document.querySelector('.vod-title').textContent;return hint&&hint.textContent.trim().length>0&&(!target||hint.textContent.indexOf(target)<0)&&!!hint.querySelector('.remote-color-green')&&!hint.querySelector('button,[tabindex]');})()",
-      ))
-    )
-      throw new Error("Favourite hint must show concise Green label without item title");
+    if (await ev("!!document.querySelector('.vod-favourite-hint')"))
+      throw new Error("Top-right favourite hint should be removed");
     const retainedGrid = await ev(
       "document.querySelector('#view-vod').setAttribute('data-retained-grid','yes'); true",
     );

@@ -20,10 +20,10 @@ import { useVodBrowse, useVodField } from "../stores/vodBrowse";
 import { type ShapedVodItem, searchKey } from "../workers/vodWorker";
 import { isProviderFavouriteGroupName } from "../services/vodAdapters";
 import { BrowseStatus } from "./BrowseStatus";
+import { Confirm } from "./Confirm";
 import { Icon, type IconName } from "./Icon";
 import { PinModal } from "./PinModal";
 import { Poster } from "./Poster";
-import { KeyGuide } from "./KeyGuide";
 import { SearchField } from "./SearchField";
 import { Text } from "./Text";
 
@@ -403,7 +403,112 @@ export const VodView: React.FC<VodViewProps> = ({
     Math.max(0, filteredItems.length - 1),
   );
   const focusedItem = filteredItems[safeGridIndex] || null;
-  const isFavourite = !!focusedItem && favouriteKeys.has(focusedItem.key);
+  const [pinPrompt, setPinPrompt] = useState<number | null>(null);
+  const [favouriteConfirmItem, setFavouriteConfirmItem] = useState<ShapedVodItem | null>(null);
+  const togglePosterFavourite = useCallback(
+    (item: ShapedVodItem) => {
+      if (onToggleFavourite) {
+        onToggleFavourite(item);
+        return;
+      }
+      const pid = settings.activePlaylist()?.id ?? "";
+      usePersonal.getState().toggleFavourite({
+        itemKey: item.key,
+        playlistId: pid,
+        kind: item.kind,
+        providerId: item.streamId ?? item.seriesId ?? "",
+        categoryKey: `${item.kind}:${item.categoryId ?? ""}`,
+        name: item.name,
+        logo: item.logo,
+        ...(item.kind === "movie" ? { extension: item.ext ?? "mp4" } : {}),
+      });
+    },
+    [onToggleFavourite, settings],
+  );
+  const gridOkContextRef = useRef({
+    active,
+    focusZone,
+    focusedItem,
+    kind,
+    modalOpen: pinPrompt !== null || favouriteConfirmItem !== null,
+    onPlayMovie,
+    onOpenSeries,
+  });
+  gridOkContextRef.current = {
+    active,
+    focusZone,
+    focusedItem,
+    kind,
+    modalOpen: pinPrompt !== null || favouriteConfirmItem !== null,
+    onPlayMovie,
+    onOpenSeries,
+  };
+  useEffect(() => {
+    let timer: number | undefined;
+    let longFired = false;
+    let pressedItem: ShapedVodItem | null = null;
+    const clear = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const ctx = gridOkContextRef.current;
+      if (event.keyCode !== KEY.ENTER || !ctx.active || ctx.modalOpen || ctx.focusZone !== "grid")
+        return;
+      if (!ctx.focusedItem) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.repeat) {
+        clear();
+        if (!longFired) {
+          longFired = true;
+          setFavouriteConfirmItem(pressedItem ?? ctx.focusedItem);
+        }
+        return;
+      }
+      if (timer === undefined && !longFired) {
+        pressedItem = ctx.focusedItem;
+        timer = window.setTimeout(() => {
+          timer = undefined;
+          longFired = true;
+          if (pressedItem) setFavouriteConfirmItem(pressedItem);
+        }, 450);
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.keyCode !== KEY.ENTER) return;
+      if (longFired) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        longFired = false;
+        pressedItem = null;
+        return;
+      }
+      const ctx = gridOkContextRef.current;
+      if (timer !== undefined) {
+        clear();
+        const target = pressedItem;
+        pressedItem = null;
+        if (!ctx.active || ctx.modalOpen || ctx.focusZone !== "grid" || !target) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (ctx.kind === "movie") {
+          ctx.onPlayMovie(target);
+        } else {
+          ctx.onOpenSeries(target);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      clear();
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, []);
 
   const state =
     frame.state === "failed"
@@ -499,7 +604,6 @@ export const VodView: React.FC<VodViewProps> = ({
     categoryList,
   );
   const session = useParentalSession();
-  const [pinPrompt, setPinPrompt] = useState<number | null>(null);
 
   const activateCategory = (at: number) => {
     const category = categoryList[at];
@@ -608,7 +712,8 @@ export const VodView: React.FC<VodViewProps> = ({
 
   // Remote key navigation
   useRemote((code, event) => {
-    if (!active || event.defaultPrevented) return;
+    if (!active || pinPrompt !== null || favouriteConfirmItem !== null || event.defaultPrevented)
+      return;
     if (focusZone === "search" && !(event.target instanceof Node)) return;
     if (code === KEY.GRID) {
       event.preventDefault();
@@ -740,15 +845,6 @@ export const VodView: React.FC<VodViewProps> = ({
         if (row < totalRows - 1) {
           setGridIndex((prev) => Math.min(filteredItems.length - 1, prev + COLUMNS));
         }
-      } else if (code === KEY.ENTER) {
-        event.preventDefault();
-        if (focusedItem) {
-          if (kind === "movie") {
-            onPlayMovie(focusedItem);
-          } else {
-            onOpenSeries(focusedItem);
-          }
-        }
       }
       return;
     }
@@ -797,15 +893,6 @@ export const VodView: React.FC<VodViewProps> = ({
               </span>
             </button>
           ))}
-          <KeyGuide
-            className="vod-favourite-hint"
-            items={[
-              {
-                keys: ["Green"],
-                label: t(isFavourite ? "library.removeFavourite" : "library.addFavourite"),
-              },
-            ]}
-          />
         </div>
 
         <div className="vod-cats-box" ref={catsBoxRef} onScroll={categoryWindow.onScroll}>
@@ -1045,6 +1132,13 @@ export const VodView: React.FC<VodViewProps> = ({
                   }}
                   key={item.key}
                   className={`vod-tile ${isFocused ? "focused" : ""}`}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setGridIndex(idx);
+                    useVodBrowse.getState().update(kind, { selectedKey: item.key });
+                    setFocusZone("grid");
+                    setFavouriteConfirmItem(item);
+                  }}
                   onClick={() => {
                     setGridIndex(idx);
                     useVodBrowse.getState().update(kind, { selectedKey: item.key });
@@ -1123,6 +1217,33 @@ export const VodView: React.FC<VodViewProps> = ({
             activateCategory(idx);
           }}
           onCancel={() => setPinPrompt(null)}
+        />
+      )}
+      {favouriteConfirmItem && (
+        <Confirm
+          title={t(
+            favouriteKeys.has(favouriteConfirmItem.key)
+              ? "library.removeFavourite"
+              : "library.addFavourite",
+          )}
+          body={t(
+            favouriteKeys.has(favouriteConfirmItem.key)
+              ? "library.confirmRemoveFavourite"
+              : "library.confirmAddFavourite",
+            { title: favouriteConfirmItem.name },
+          )}
+          confirmLabel={t(
+            favouriteKeys.has(favouriteConfirmItem.key)
+              ? "library.removeFavourite"
+              : "library.addFavourite",
+          )}
+          cancelLabel={t("common.cancel")}
+          onConfirm={() => {
+            const target = favouriteConfirmItem;
+            setFavouriteConfirmItem(null);
+            togglePosterFavourite(target);
+          }}
+          onCancel={() => setFavouriteConfirmItem(null)}
         />
       )}
     </div>

@@ -39,6 +39,8 @@ export default {
   "library.toggleFavourite": "تبديل المفضلة",
   "library.addFavourite": "إضافة إلى المفضلة",
   "library.removeFavourite": "إزالة من المفضلة",
+  "library.confirmAddFavourite": ({ title }) => `إضافة "${title}" إلى المفضلة؟`,
+  "library.confirmRemoveFavourite": ({ title }) => `إزالة "${title}" من المفضلة؟`,
   "library.overview": "الملخص",
   "library.cast": "طاقم التمثيل",
   "library.director": "المخرج",
