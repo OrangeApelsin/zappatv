@@ -7677,3 +7677,68 @@ html[data-theme="reely-magenta"] .pane.focused .row.selected {
   border-color: var(--hover-accent);
   text-decoration: none;
 }
+
+/* ---- Theme-Driven Colorful Icons (TICKET-2610) ------------------------- */
+.home-tile.tile-tv .home-tile-icon,
+.vod-tab[data-tool="movie"] .icon,
+.vod-tab[data-tool="search"] .icon,
+.content-option .icon,
+.pb-btn .icon,
+.choice-stepper-arrow,
+.option-picker-chevron,
+.vod-btn .icon {
+  color: var(--icon-blue);
+}
+.home-tile.tile-series .home-tile-icon,
+.vod-tab[data-tool="series"] .icon,
+#view-vod-details .media-icon-btn.vod-modal-favourite .icon {
+  color: var(--icon-pink);
+}
+.home-tile.tile-movies .home-tile-icon {
+  color: var(--visual-movies, var(--icon-blue));
+}
+.home-btn .ico,
+.vod-tab[data-tool="layout"] .icon,
+.vod-cat-icon-resume,
+#view-vod-details .media-icon-btn.media-play-action:not(.media-restart-action):not(.is-favourite) .icon,
+.sr-actions .btn .icon {
+  color: var(--icon-green);
+}
+.home-btn:first-child .ico,
+#view-vod-details .media-icon-btn.media-restart-action .icon {
+  color: var(--icon-blue);
+}
+.home-now-badge .icon,
+.vod-tab[data-tool="nowPlaying"] .icon,
+.vod-cat-icon-star,
+.media-badge.rating .icon,
+.vod-favourite {
+  color: var(--icon-gold);
+}
+.vod-btn-stop .icon {
+  color: var(--icon-coral);
+}
+.settings-row .icon {
+  color: var(--icon-blue);
+}
+.settings-row:nth-child(2n) .icon {
+  color: var(--icon-pink);
+}
+.settings-row:nth-child(3n) .icon {
+  color: var(--icon-green);
+}
+.settings-row:nth-child(4n) .icon {
+  color: var(--icon-gold);
+}
+.home-tile.focused .home-tile-icon,
+.home-btn.focused .ico,
+.home-btn:focus .ico,
+.pane.focused .row.selected .icon,
+.settings-row.selected .icon,
+.vod-cat.focused .vod-cat-icon,
+.choice-stepper:focus .choice-stepper-arrow,
+.option-picker-current:focus .option-picker-chevron,
+.btn:focus .icon {
+  color: var(--on-focus);
+  stroke: currentColor;
+}

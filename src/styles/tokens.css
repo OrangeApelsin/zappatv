@@ -116,6 +116,14 @@
   --warn: #ffc453;
   --warn-dim: rgba(255, 196, 83, 0.16);
 
+  /* Semantic colorful icon palette */
+  --icon-blue: #38bdf8;
+  --icon-pink: #ff6fa8;
+  --icon-green: #45d483;
+  --icon-gold: #ffc453;
+  --icon-coral: #ff6b6b;
+  --icon-accent: #4c8dff;
+
   /* Dividers and the grey contained button. One UI has no outlined button, so a middle
      emphasis control is grey filled rather than bordered. */
   --line: rgba(255, 255, 255, 0.09);
@@ -279,6 +287,12 @@ html[data-theme="reely"] {
   --color-warning: #ffc53d;
   --color-success: #5eead4;
   --color-danger: #ff6b8a;
+  --icon-blue: #1fd8f1;
+  --icon-pink: #ff6fa8;
+  --icon-green: #5eead4;
+  --icon-gold: #ffc53d;
+  --icon-coral: #ff4e33;
+  --icon-accent: #ff2a7a;
 }
 
 /* Reely Magenta theme replicated from ZappaTV-android ReelyColorPalette & .docs/theme.md.
@@ -345,6 +359,12 @@ html[data-theme="reely-magenta"] {
   --color-warning: #ffc53d;
   --color-success: #5eead4;
   --color-danger: #ff6b8a;
+  --icon-blue: #1fd8f1;
+  --icon-pink: #ff6fa8;
+  --icon-green: #5eead4;
+  --icon-gold: #ffc53d;
+  --icon-coral: #ff4e33;
+  --icon-accent: #ff2a7a;
 }
 
 @media (prefers-reduced-motion: reduce) {

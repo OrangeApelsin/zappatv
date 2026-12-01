@@ -852,7 +852,10 @@ export const VodView: React.FC<VodViewProps> = ({
                 >
                   <span className="vod-cat-main">
                     {(cat.favourite || cat.resume) && (
-                      <span className="vod-cat-icon" aria-hidden="true">
+                      <span
+                        className={`vod-cat-icon ${cat.favourite ? "vod-cat-icon-star" : "vod-cat-icon-resume"}`}
+                        aria-hidden="true"
+                      >
                         <Icon name={cat.favourite ? "star" : "resume"} />
                       </span>
                     )}
