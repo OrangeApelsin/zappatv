@@ -63,3 +63,17 @@ describe("Reely Magenta Theme (ZappaTV-android Parity, TICKET-2609)", () => {
     expect(appCss).toContain("text-decoration: none;");
   });
 });
+
+describe("Theme-Driven Colorful Icons (TICKET-2610)", () => {
+  const tokensCss = readFileSync("src/styles/tokens.css", "utf8");
+  const appCss = readFileSync("src/styles/app.css", "utf8");
+
+  test("defines semantic icon palette tokens for all themes and colorful icon selectors", () => {
+    expect(tokensCss.match(/--icon-blue:/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(tokensCss.match(/--icon-pink:/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(tokensCss.match(/--icon-green:/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(tokensCss.match(/--icon-gold:/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(appCss).toContain(".vod-cat-icon-star");
+    expect(appCss).toContain(".vod-cat-icon-resume");
+  });
+});
