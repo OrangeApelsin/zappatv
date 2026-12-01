@@ -616,4 +616,37 @@ describe("stream address builders", () => {
       tmdbId: "555",
     });
   });
+
+  test("loadXtreamMovieDetail reads movie_data fallbacks when info is empty (TICKET-2611)", async () => {
+    const fetch = payloadByAction({
+      authenticate: { user_info: { auth: 1, status: "Active" }, server_info: {} },
+      get_vod_info: {
+        info: [],
+        movie_data: {
+          stream_id: "99",
+          category_id: "5",
+          name: "Fallback Movie",
+          plot: "Movie data overview",
+          actors: "Cast A, Cast B",
+          director: "Dir X",
+          genre: "Action",
+          releasedate: "2022-11-01",
+          country: "NO",
+          mpaa_rating: "15+",
+        },
+      },
+    });
+    vi.stubGlobal("fetch", fetch);
+    const session = await authenticateXtream(source);
+    const movie = await loadXtreamMovieDetail(session, "pl-1", "99");
+    expect(movie).toMatchObject({
+      plot: "Movie data overview",
+      cast: "Cast A, Cast B",
+      director: "Dir X",
+      genre: "Action",
+      releaseDate: "2022-11-01",
+      country: "NO",
+      age: "15+",
+    });
+  });
 });

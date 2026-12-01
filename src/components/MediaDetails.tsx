@@ -44,51 +44,61 @@ export function MediaHero({
     .join(" · ");
 
   return (
-    <div className={`media-hero ${compact ? "compact" : ""}`}>
-      {!compact && detail.backdrop && (
-        <div
-          className="media-backdrop"
-          style={{ backgroundImage: `url("${detail.backdrop}")` }}
-          aria-hidden="true"
-        />
-      )}
-      <div className="media-poster">
-        {detail.logo ? (
-          <Poster src={detail.logo} name={detail.name} />
-        ) : (
-          <Icon name={"seriesId" in detail ? "series" : "movie"} />
+    <>
+      <div className={`media-hero ${compact ? "compact" : ""}`}>
+        {!compact && detail.backdrop && (
+          <div
+            className="media-backdrop"
+            style={{ backgroundImage: `url("${detail.backdrop}")` }}
+            aria-hidden="true"
+          />
         )}
-      </div>
-      <div className="media-hero-copy">
-        <h2 className="media-title">{detail.name}</h2>
-        <div className="media-badges">
-          {detail.year && <span className="media-badge">{detail.year}</span>}
-          {duration !== undefined && <span className="media-badge">{clock(duration)}</span>}
-          {detail.age && <span className="media-badge">{detail.age}</span>}
-          {rating && (
-            <span className="media-badge rating">
-              <Icon name="star" />
-              <span>{rating}</span>
-            </span>
+        <div className="media-poster">
+          {detail.logo ? (
+            <Poster src={detail.logo} name={detail.name} />
+          ) : (
+            <Icon name={"seriesId" in detail ? "series" : "movie"} />
           )}
-          {videoResolution && <span className="media-badge">{videoResolution}</span>}
-          {detail.tmdbId && <span className="media-badge">TMDB {detail.tmdbId}</span>}
-          {isWatched && <span className="media-badge watched">✓ {t("library.watched")}</span>}
         </div>
-        {actions}
-        {compact ? (
-          <>
-            {detail.plot && <p className="media-plot">{detail.plot}</p>}
-            {detail.cast && <p className="media-cast">{detail.cast}</p>}
-          </>
-        ) : (
-          <div className="media-meta-sections">
-            {detail.plot && (
-              <div className="media-meta-row media-meta-overview">
-                <span className="media-meta-label">{t("library.overview")}</span>
-                <p className="media-plot">{detail.plot}</p>
-              </div>
+        <div className="media-hero-copy">
+          <h2 className="media-title">{detail.name}</h2>
+          <div className="media-badges">
+            {detail.year && <span className="media-badge">{detail.year}</span>}
+            {duration !== undefined && <span className="media-badge">{clock(duration)}</span>}
+            {detail.age && <span className="media-badge">{detail.age}</span>}
+            {rating && (
+              <span className="media-badge rating">
+                <Icon name="star" />
+                <span>{rating}</span>
+              </span>
             )}
+            {videoResolution && <span className="media-badge">{videoResolution}</span>}
+            {detail.tmdbId && <span className="media-badge">TMDB {detail.tmdbId}</span>}
+            {isWatched && <span className="media-badge watched">✓ {t("library.watched")}</span>}
+          </div>
+          {actions}
+          {compact && (
+            <>
+              {detail.plot && <p className="media-plot">{detail.plot}</p>}
+              {detail.cast && <p className="media-cast">{detail.cast}</p>}
+            </>
+          )}
+          {!compact && detail.plot && (
+            <div className="media-meta-row media-meta-overview">
+              <span className="media-meta-label">{t("library.overview")}</span>
+              <p className="media-plot">{detail.plot}</p>
+            </div>
+          )}
+        </div>
+      </div>
+      {!compact &&
+        (detail.cast ||
+          detail.director ||
+          detail.genre ||
+          detail.releaseDate ||
+          detail.country ||
+          specs) && (
+          <div className="media-meta-sections">
             {detail.cast && (
               <div className="media-meta-row">
                 <span className="media-meta-label">{t("library.cast")}</span>
@@ -127,8 +137,7 @@ export function MediaHero({
             )}
           </div>
         )}
-      </div>
-    </div>
+    </>
   );
 }
 

@@ -546,19 +546,29 @@ export async function loadXtreamMovieDetail(
   const payload = await api(session, "get_vod_info", { vod_id: streamId }, signal);
   const info = detailRecord(payload, "info");
   const movie = detailRecord(payload, "movie_data");
-  const duration = durationSeconds(info);
+  const duration = durationSeconds(info) ?? durationSeconds(movie);
   const releaseDate =
-    text(info.releasedate) || text(info.releaseDate) || text(info.release_date);
+    text(info.releasedate) ||
+    text(info.releaseDate) ||
+    text(info.release_date) ||
+    text(movie.releasedate) ||
+    text(movie.release_date);
   const backdrop = firstAddress(
-    info.backdrop_path ?? info.backdrop ?? info.cover_big,
+    info.backdrop_path ?? info.backdrop ?? info.cover_big ?? movie.backdrop_path,
     session.streamOrigin,
   );
-  const country = text(info.country);
-  const age = text(info.age) || text(info.mpaa_rating) || text(info.mpaa);
+  const country = text(info.country) || text(movie.country);
+  const age =
+    text(info.age) ||
+    text(info.mpaa_rating) ||
+    text(info.mpaa) ||
+    text(movie.age) ||
+    text(movie.mpaa_rating);
   const tmdbId = text(info.tmdb_id) || text(info.tmdb) || text(movie.tmdb_id);
-  const youtubeTrailer = text(info.youtube_trailer) || text(info.trailer);
-  const video = isRecord(info.video) ? info.video : {};
-  const audio = isRecord(info.audio) ? info.audio : {};
+  const youtubeTrailer =
+    text(info.youtube_trailer) || text(info.trailer) || text(movie.youtube_trailer);
+  const video = isRecord(info.video) ? info.video : isRecord(movie.video) ? movie.video : {};
+  const audio = isRecord(info.audio) ? info.audio : isRecord(movie.audio) ? movie.audio : {};
   const videoCodec = text(video.codec_name).toUpperCase();
   const videoResolution = resolutionText(video);
   const audioCodecName = text(audio.codec_name).toUpperCase();
@@ -568,7 +578,7 @@ export async function loadXtreamMovieDetail(
       ? `${audioCodecName} ${audioChannels}ch`
       : audioCodecName
     : "";
-  const bitrate = integer(info.bitrate);
+  const bitrate = integer(info.bitrate) ?? integer(movie.bitrate);
   const added = integer(movie.added) ?? integer(info.added);
   return {
     key: itemKey(playlistId, "movie", streamId),
@@ -582,10 +592,20 @@ export async function loadXtreamMovieDetail(
     extension: text(movie.container_extension),
     year: text(movie.year) || text(info.year) || releaseDate.slice(0, 4),
     rating: formatXtreamRating(info.rating) || text(movie.rating),
-    plot: text(info.plot) || text(info.description) || text(info.overview),
-    cast: text(info.cast) || text(info.actors),
-    director: text(info.director),
-    genre: text(info.genre),
+    plot:
+      text(info.plot) ||
+      text(info.description) ||
+      text(info.overview) ||
+      text(movie.plot) ||
+      text(movie.description),
+    cast:
+      text(info.cast) ||
+      text(info.actors) ||
+      text(info.stars) ||
+      text(movie.cast) ||
+      text(movie.actors),
+    director: text(info.director) || text(movie.director),
+    genre: text(info.genre) || text(movie.genre) || text(movie.category_name),
     releaseDate,
     ...(duration !== undefined ? { durationSeconds: duration } : {}),
     ...(country ? { country } : {}),
