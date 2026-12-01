@@ -449,7 +449,7 @@ test("an alphabet jump restores name order after an explicit alternative sort", 
   );
   fireEvent.click(letter!);
   await settle(100);
-  expect(document.querySelector(".vod-meta")?.textContent).toContain("Name");
+  expect(document.querySelector(".vod-meta")?.textContent).toContain("Alphabetically");
   expect(document.querySelector(".vod-tile.focused")?.getAttribute("aria-label")).toBe(
     "Film A",
   );

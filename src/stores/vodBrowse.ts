@@ -2,16 +2,19 @@ import { create } from "zustand";
 import { useCallback } from "react";
 import type { CatalogSort } from "../services/catalogIndex";
 export type VodKind = "movie" | "series";
+export type SortDirection = "asc" | "desc";
 export interface VodPosition {
   selectedGroup: string | null;
   sortMode: CatalogSort;
-  focusZone: "tabs" | "categories" | "grid" | "alphabet" | "status" | "search";
+  sortDirection: SortDirection;
+  focusZone: "tabs" | "categories" | "grid" | "alphabet" | "status" | "search" | "sort";
   categoryIndex: number;
   gridIndex: number;
   alphabetIndex: number;
   selectedKey: string;
   scrollTop: number;
   tabIndex: number;
+  sortIndex: number;
   favouritesOnly: boolean;
   resumeOnly: boolean;
   query: string;
@@ -29,6 +32,7 @@ export interface EpisodePosition {
 const position = (): VodPosition => ({
   selectedGroup: null,
   sortMode: "name",
+  sortDirection: "asc",
   focusZone: "grid",
   categoryIndex: 0,
   gridIndex: 0,
@@ -36,6 +40,7 @@ const position = (): VodPosition => ({
   selectedKey: "",
   scrollTop: 0,
   tabIndex: 0,
+  sortIndex: 0,
   favouritesOnly: false,
   resumeOnly: false,
   query: "",
