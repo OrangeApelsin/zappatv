@@ -34,7 +34,7 @@ export async function runVodLayouts({
   };
   const key = async (code) => {
     await ev(
-      `(function(){var e=new KeyboardEvent('keydown',{bubbles:true,cancelable:true});Object.defineProperty(e,'keyCode',{value:${code}});window.dispatchEvent(e);})()`,
+      `(function(){['keydown','keyup'].forEach(function(type){var e=new KeyboardEvent(type,{bubbles:true,cancelable:true});Object.defineProperty(e,'keyCode',{value:${code}});window.dispatchEvent(e);});})()`,
     );
     await delay(80);
   };
