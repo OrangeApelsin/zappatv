@@ -85,7 +85,7 @@ const SORT_OPTIONS = [
     mode: "added" as CatalogSort,
     labelKey: "library.sortProvider",
     defaultDir: "asc" as SortDirection,
-    naturalDir: "asc" as SortDirection,
+    naturalDir: "desc" as SortDirection,
   },
   {
     mode: "year" as CatalogSort,
@@ -111,7 +111,7 @@ function sortFallbackItems(
   const opt = SORT_OPTIONS.find((o) => o.mode === mode) ?? SORT_OPTIONS[0];
   const copy = items.slice().sort((a, b) => {
     if (mode === "name") return a.name.localeCompare(b.name);
-    if (mode === "added") return (a.num ?? 0) - (b.num ?? 0) || (b.added || 0) - (a.added || 0);
+    if (mode === "added") return (b.added || 0) - (a.added || 0) || (a.num ?? 0) - (b.num ?? 0);
     if (mode === "year") return (Number(b.year) || 0) - (Number(a.year) || 0);
     return (Number(b.rating) || 0) - (Number(a.rating) || 0);
   });
