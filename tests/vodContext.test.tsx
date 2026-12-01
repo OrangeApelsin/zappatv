@@ -596,3 +596,77 @@ test("empty groups in movies, series, and live TV are automatically hidden from 
 
   unmount();
 });
+
+test("movie details modal renders full labeled provider metadata and pure SVG icon-only action buttons (TICKET-2604)", async () => {
+  const { render } = await import("@testing-library/react");
+  const { VodMovieDetails } = await import("../src/components/VodMovieDetails");
+  const { useLibrary } = await import("../src/stores/library");
+
+  const movie = {
+    kind: "movie" as const,
+    name: "Blade Runner 2049",
+    skey: "blade runner 2049",
+    key: "xtream:pl-1:movie:777",
+    streamId: "777",
+    logo: "https://img.example/br2049.jpg",
+    group: "Sci-Fi",
+    num: 1,
+    rating: "8.0",
+    year: "2017",
+  };
+  useLibrary.setState({
+    movieDetails: {
+      [movie.key]: {
+        state: "loaded",
+        value: {
+          key: movie.key,
+          streamId: "777",
+          categoryKey: "movie:1",
+          name: "Blade Runner 2049",
+          logo: movie.logo,
+          extension: "mkv",
+          year: "2017",
+          rating: "8.0",
+          plot: "A young blade runner discovers a long-buried secret.",
+          cast: "Ryan Gosling, Harrison Ford",
+          director: "Denis Villeneuve",
+          genre: "Sci-Fi, Mystery",
+          releaseDate: "2017-10-06",
+          country: "USA",
+          age: "R",
+          videoCodec: "HEVC",
+          videoResolution: "3840×2160",
+          audioCodec: "EAC3 6ch",
+          durationSeconds: 9840,
+        },
+      },
+    },
+  });
+
+  render(
+    <VodMovieDetails
+      movie={movie}
+      onBack={() => {}}
+      onPlay={() => {}}
+      onToggleFavourite={() => {}}
+    />,
+  );
+
+  expect(screen.getByText("Overview")).toBeTruthy();
+  expect(screen.getByText("A young blade runner discovers a long-buried secret.")).toBeTruthy();
+  expect(screen.getByText("Cast")).toBeTruthy();
+  expect(screen.getByText("Ryan Gosling, Harrison Ford")).toBeTruthy();
+  expect(screen.getByText("Director")).toBeTruthy();
+  expect(screen.getByText("Denis Villeneuve")).toBeTruthy();
+  expect(screen.getByText("Country")).toBeTruthy();
+  expect(screen.getByText("USA")).toBeTruthy();
+  expect(screen.getByText("2017-10-06")).toBeTruthy();
+
+  const iconButtons = [...document.querySelectorAll("#view-vod-details .media-icon-btn")];
+  expect(iconButtons.length).toBeGreaterThanOrEqual(2);
+  for (const btn of iconButtons) {
+    expect(btn.querySelector("svg.icon")).toBeTruthy();
+    expect(btn.textContent?.trim()).toBe("");
+  }
+  expect(document.querySelector(".media-action-caption")?.textContent).toBe("Play");
+});

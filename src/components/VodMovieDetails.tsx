@@ -4,6 +4,7 @@ import { KEY, useRemote } from "../hooks/useRemote";
 import { useLibrary } from "../stores/library";
 import { usePersonal } from "../stores/personal";
 import type { ShapedVodItem } from "../workers/vodWorker";
+import { Icon } from "./Icon";
 import { type FiniteSelection, MediaDetails } from "./MediaDetails";
 export function VodMovieDetails({
   movie,
@@ -27,6 +28,7 @@ export function VodMovieDetails({
     state.progress.find((item) => item.itemKey === movie.key),
   );
   const [action, setAction] = useState(1);
+  const [caption, setCaption] = useState("");
   const playIndex = frame?.state === "failed" ? 2 : 1;
   const buttons = () => [
     ...(root.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []),
@@ -34,9 +36,11 @@ export function VodMovieDetails({
   useLayoutEffect(() => {
     const targets = buttons();
     const at = Math.min(action, targets.length - 1);
-    targets[at]?.focus();
+    const target = targets[at];
+    target?.focus();
     if (at !== action) setAction(at);
-  }, [action, frame]);
+    setCaption(target?.getAttribute("aria-label") ?? "");
+  }, [action, frame, favourite, progress?.seconds]);
   useEffect(() => {
     void load(movie.key);
   }, [load, movie.key]);
@@ -97,14 +101,17 @@ export function VodMovieDetails({
           onBack={onBack}
           onPlay={onPlay}
           onRetry={retry}
+          iconActions
+          actionCaption={caption}
           extraActions={
             <button
               type="button"
-              className="btn tonal vod-modal-favourite"
+              className={`btn tonal media-icon-btn vod-modal-favourite ${favourite ? "is-favourite" : ""}`}
+              aria-label={t(favourite ? "library.removeFavourite" : "library.addFavourite")}
               aria-pressed={favourite}
               onClick={onToggleFavourite}
             >
-              {t(favourite ? "library.removeFavourite" : "library.addFavourite")}
+              <Icon name={favourite ? "heartFilled" : "heart"} />
             </button>
           }
         />

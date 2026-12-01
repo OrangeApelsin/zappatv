@@ -39,6 +39,13 @@ export default {
   "library.toggleFavourite": "تبديل المفضلة",
   "library.addFavourite": "إضافة إلى المفضلة",
   "library.removeFavourite": "إزالة من المفضلة",
+  "library.overview": "الملخص",
+  "library.cast": "طاقم التمثيل",
+  "library.director": "المخرج",
+  "library.genre": "التصنيف",
+  "library.releaseDate": "تاريخ الإصدار",
+  "library.country": "البلد",
+  "library.mediaSpecs": "التنسيق",
   "library.emptyFavourites":
     "لا توجد مفضلة بعد. أوقف المفضلة، واختر عنوانًا ثم إضافة إلى المفضلة أو اضغط الزر الأخضر.",
   "library.emptyResume": "لا توجد عناوين بنقاط متابعة بعد.",

@@ -26,5 +26,7 @@ export function shapedMovie(item: ShapedVodItem): XtreamMovieDetail {
     director: "",
     genre: item.genre ?? "",
     releaseDate: item.year ?? "",
+    ...(item.tmdb ? { tmdbId: String(item.tmdb) } : {}),
+    ...(item.added ? { added: item.added } : {}),
   };
 }
