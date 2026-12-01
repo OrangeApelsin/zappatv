@@ -110,6 +110,7 @@ describe("Fullscreen VOD Poster Grid & Category Navigation (VodView)", () => {
   beforeEach(() => {
     useVodBrowse.getState().reset();
     useLibrary.setState({
+      catalogs: {},
       vodItems: MOCK_MOVIES,
       vodGroups: [
         { id: "Action", name: "Action", count: 2 },
@@ -208,13 +209,16 @@ describe("Fullscreen VOD Poster Grid & Category Navigation (VodView)", () => {
       />,
     );
 
-    expect(screen.getAllByText(/Sort: Name/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Sort: Alphabetically/).length).toBeGreaterThan(0);
 
     press(KEY.YELLOW);
     expect(screen.getAllByText(/Sort: Year/).length).toBeGreaterThan(0);
 
     press(KEY.YELLOW);
     expect(screen.getAllByText(/Sort: Rating/).length).toBeGreaterThan(0);
+
+    press(KEY.YELLOW);
+    expect(screen.getAllByText(/Sort: Provider/).length).toBeGreaterThan(0);
   });
 
   it("jumps to alphabet letter on selection", () => {
@@ -417,5 +421,60 @@ describe("Fullscreen VOD Poster Grid & Category Navigation (VodView)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add favourite" }));
     expect(usePersonal.getState().favourites.some((f) => f.kind === "series")).toBe(true);
     vi.useRealTimers();
+  });
+
+  it("supports Alphabetically (default), Provider, Year, and Rating sort options with dynamic asc/desc arrows (TICKET-2614)", () => {
+    render(
+      <VodView
+        initialKind="movie"
+        onPlayMovie={() => {}}
+        onOpenSeries={() => {}}
+        onBack={() => {}}
+      />,
+    );
+
+    const sortBar = document.querySelector(".vod-sort-bar");
+    expect(sortBar).toBeTruthy();
+    const btns = [...document.querySelectorAll(".vod-sort-btn")];
+    expect(btns.map((b) => b.textContent)).toEqual(["Alphabetically", "Provider", "Year", "Rating"]);
+
+    // Default: Alphabetically asc -> Avatar first, Gladiator last
+    expect(btns[0]?.getAttribute("data-sort-dir")).toBe("asc");
+    expect(btns[0]?.querySelector(".icon-arrowUp")).toBeTruthy();
+    const firstOrder = [...document.querySelectorAll(".vod-tile .vod-name")].map(
+      (el) => el.textContent,
+    );
+    expect(firstOrder[0]).toBe("Avatar");
+    expect(firstOrder[1]).toBe("Batman Begins");
+
+    // Clicking active Alphabetically toggles to desc -> Gladiator first
+    fireEvent.click(btns[0]!);
+    expect(btns[0]?.getAttribute("data-sort-dir")).toBe("desc");
+    expect(btns[0]?.querySelector(".icon-arrowDown")).toBeTruthy();
+    expect(document.querySelector(".vod-tile .vod-name")?.textContent).toBe("Gladiator");
+
+    // Rating -> Fight Club (8.8) first on desc, toggle -> Elf (7.1) first on asc
+    fireEvent.click(btns[3]!);
+    expect(btns[3]?.getAttribute("data-sort-dir")).toBe("desc");
+    expect(document.querySelector(".vod-tile .vod-name")?.textContent).toBe("Fight Club");
+    fireEvent.click(btns[3]!);
+    expect(btns[3]?.getAttribute("data-sort-dir")).toBe("asc");
+    expect(document.querySelector(".vod-tile .vod-name")?.textContent).toBe("Elf");
+
+    // Year -> Dune (2021) first on desc, toggle -> Casablanca (1942) first on asc
+    fireEvent.click(btns[2]!);
+    expect(btns[2]?.getAttribute("data-sort-dir")).toBe("desc");
+    expect(document.querySelector(".vod-tile .vod-name")?.textContent).toBe("Dune");
+    fireEvent.click(btns[2]!);
+    expect(btns[2]?.getAttribute("data-sort-dir")).toBe("asc");
+    expect(document.querySelector(".vod-tile .vod-name")?.textContent).toBe("Casablanca");
+
+    // Provider -> default provider sequence asc (Avatar num 1) / desc (Gladiator num 7)
+    fireEvent.click(btns[1]!);
+    expect(btns[1]?.getAttribute("data-sort-dir")).toBe("asc");
+    expect(document.querySelector(".vod-tile .vod-name")?.textContent).toBe("Avatar");
+    fireEvent.click(btns[1]!);
+    expect(btns[1]?.getAttribute("data-sort-dir")).toBe("desc");
+    expect(document.querySelector(".vod-tile .vod-name")?.textContent).toBe("Gladiator");
   });
 });

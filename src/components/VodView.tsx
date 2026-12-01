@@ -13,10 +13,11 @@ import {
   VOD_ROW_HEIGHT,
 } from "../services/vodMetrics";
 import { useLibrary } from "../stores/library";
+import type { CatalogSort } from "../services/catalogIndex";
 import { isResumableProgress, usePersonal } from "../stores/personal";
 import { isCategoryLocked, useSettings } from "../stores/settings";
 import { useParentalSession } from "../stores/parental";
-import { useVodBrowse, useVodField } from "../stores/vodBrowse";
+import { type SortDirection, useVodBrowse, useVodField } from "../stores/vodBrowse";
 import { type ShapedVodItem, searchKey } from "../workers/vodWorker";
 import { isProviderFavouriteGroupName } from "../services/vodAdapters";
 import { BrowseStatus } from "./BrowseStatus";
@@ -73,6 +74,50 @@ const ALPHABET = [
 
 const COLUMNS = VOD_COLUMNS;
 
+const SORT_OPTIONS = [
+  {
+    mode: "name" as CatalogSort,
+    labelKey: "library.sortAlphabetically",
+    defaultDir: "asc" as SortDirection,
+    naturalDir: "asc" as SortDirection,
+  },
+  {
+    mode: "added" as CatalogSort,
+    labelKey: "library.sortProvider",
+    defaultDir: "asc" as SortDirection,
+    naturalDir: "asc" as SortDirection,
+  },
+  {
+    mode: "year" as CatalogSort,
+    labelKey: "library.sortYear",
+    defaultDir: "desc" as SortDirection,
+    naturalDir: "desc" as SortDirection,
+  },
+  {
+    mode: "rating" as CatalogSort,
+    labelKey: "library.sortRating",
+    defaultDir: "desc" as SortDirection,
+    naturalDir: "desc" as SortDirection,
+  },
+] as const;
+
+const SORT_CYCLE: readonly CatalogSort[] = ["name", "year", "rating", "added"];
+
+function sortFallbackItems(
+  items: readonly ShapedVodItem[],
+  mode: CatalogSort,
+  dir: SortDirection,
+): ShapedVodItem[] {
+  const opt = SORT_OPTIONS.find((o) => o.mode === mode) ?? SORT_OPTIONS[0];
+  const copy = items.slice().sort((a, b) => {
+    if (mode === "name") return a.name.localeCompare(b.name);
+    if (mode === "added") return (a.num ?? 0) - (b.num ?? 0) || (b.added || 0) - (a.added || 0);
+    if (mode === "year") return (Number(b.year) || 0) - (Number(a.year) || 0);
+    return (Number(b.rating) || 0) - (Number(a.rating) || 0);
+  });
+  return dir !== opt.naturalDir ? copy.reverse() : copy;
+}
+
 export const VodView: React.FC<VodViewProps> = ({
   active = true,
   initialKind = "movie",
@@ -114,7 +159,9 @@ export const VodView: React.FC<VodViewProps> = ({
     else setLocalKind(next);
   };
   const [selectedGroup, setSelectedGroup] = useVodField(kind, "selectedGroup");
-  const [sortMode, setSortMode] = useVodField(kind, "sortMode");
+  const sortMode = useVodBrowse((state) => state[kind].sortMode);
+  const sortDirection = useVodBrowse((state) => state[kind].sortDirection);
+  const [sortIndex, setSortIndex] = useVodField(kind, "sortIndex");
   const [focusZone, setFocusZone] = useVodField(kind, "focusZone");
   const [categoryIndex, setCategoryIndex] = useVodField(kind, "categoryIndex");
   const [gridIndex, setGridIndex] = useVodField(kind, "gridIndex");
@@ -340,11 +387,18 @@ export const VodView: React.FC<VodViewProps> = ({
   ]);
   const searchTerm = searchKey(queryKind.current === kind ? appliedQuery : query);
   const filteredItems = useMemo(() => {
-    let items = owner
-      ? owner.query(selectedGroup, sortMode)
-      : selectedGroup !== null
-        ? rawItems.filter((item) => item.categoryId === selectedGroup)
-        : rawItems;
+    let items: ShapedVodItem[];
+    if (owner) {
+      const base = owner.query(selectedGroup, sortMode);
+      const opt = SORT_OPTIONS.find((o) => o.mode === sortMode) ?? SORT_OPTIONS[0];
+      items = sortDirection !== opt.naturalDir ? base.slice().reverse() : base;
+    } else {
+      const groupItems =
+        selectedGroup !== null
+          ? rawItems.filter((item) => item.categoryId === selectedGroup)
+          : rawItems;
+      items = sortFallbackItems(groupItems, sortMode, sortDirection);
+    }
     if (searchOpen) {
       if (searchTerm) items = items.filter((item) => item.skey.includes(searchTerm));
     }
@@ -355,6 +409,7 @@ export const VodView: React.FC<VodViewProps> = ({
     owner,
     selectedGroup,
     sortMode,
+    sortDirection,
     rawItems,
     favouritesOnly,
     favouriteKeys,
@@ -551,23 +606,44 @@ export const VodView: React.FC<VodViewProps> = ({
     }
   }, [groups, selectedGroup, setSelectedGroup, setGridIndex]);
 
-  // Cycle sort mode
+  const selectSortOption = useCallback(
+    (option: (typeof SORT_OPTIONS)[number]) => {
+      const optIdx = SORT_OPTIONS.findIndex((o) => o.mode === option.mode);
+      const nextMode = option.mode;
+      const nextDir: SortDirection =
+        sortMode === option.mode ? (sortDirection === "asc" ? "desc" : "asc") : option.defaultDir;
+      useVodBrowse.getState().update(kind, {
+        sortMode: nextMode,
+        sortDirection: nextDir,
+        ...(optIdx >= 0 ? { sortIndex: optIdx } : {}),
+        gridIndex: 0,
+        selectedKey: "",
+      });
+    },
+    [kind, sortMode, sortDirection],
+  );
+
+  // Cycle sort mode (Yellow key)
   const cycleSort = useCallback(() => {
-    setSortMode((prev) => {
-      if (prev === "added") return "name";
-      if (prev === "name") return "year";
-      if (prev === "year") return "rating";
-      return "added";
+    const idx = SORT_CYCLE.indexOf(sortMode);
+    const nextMode = SORT_CYCLE[(idx + 1) % SORT_CYCLE.length];
+    const nextOption = SORT_OPTIONS.find((o) => o.mode === nextMode) ?? SORT_OPTIONS[0];
+    const optIdx = SORT_OPTIONS.findIndex((o) => o.mode === nextMode);
+    useVodBrowse.getState().update(kind, {
+      sortMode: nextMode,
+      sortDirection: nextOption.defaultDir,
+      ...(optIdx >= 0 ? { sortIndex: optIdx } : {}),
+      gridIndex: 0,
+      selectedKey: "",
     });
-    setGridIndex(0);
-  }, [setSortMode, setGridIndex]);
+  }, [kind, sortMode]);
 
   // Jump to letter in grid
   const jumpToLetter = useCallback(
     (letter: string) => {
       const visibleKeys = new Set(filteredItems.map((item) => item.key));
       const ordered =
-        owner && sortMode !== "name"
+        owner && (sortMode !== "name" || sortDirection !== "asc")
           ? owner.query(selectedGroup, "name").filter((item) => visibleKeys.has(item.key))
           : filteredItems;
       const targetIndex = owner
@@ -576,13 +652,15 @@ export const VodView: React.FC<VodViewProps> = ({
       if (targetIndex !== -1) {
         useVodBrowse.getState().update(kind, {
           sortMode: "name",
+          sortDirection: "asc",
+          sortIndex: 0,
           gridIndex: targetIndex,
           selectedKey: ordered[targetIndex].key,
           focusZone: "grid",
         });
       }
     },
-    [filteredItems, owner, sortMode, searchOpen, selectedGroup, kind],
+    [filteredItems, owner, sortMode, sortDirection, selectedGroup, kind],
   );
 
   const gridWindow = useScrollWindow(
@@ -814,6 +892,32 @@ export const VodView: React.FC<VodViewProps> = ({
       return;
     }
 
+    if (focusZone === "sort") {
+      if (code === inlineStart) {
+        event.preventDefault();
+        if (sortIndex > 0) {
+          setSortIndex((prev) => Math.max(0, prev - 1));
+        } else {
+          setFocusZone("categories");
+        }
+      } else if (code === inlineEnd) {
+        event.preventDefault();
+        setSortIndex((prev) => Math.min(SORT_OPTIONS.length - 1, prev + 1));
+      } else if (code === KEY.UP) {
+        event.preventDefault();
+        setFocusZone("tabs");
+      } else if (code === KEY.DOWN) {
+        event.preventDefault();
+        if (filteredItems.length > 0) setFocusZone("grid");
+        else setFocusZone("categories");
+      } else if (code === KEY.ENTER) {
+        event.preventDefault();
+        const opt = SORT_OPTIONS[sortIndex];
+        if (opt) selectSortOption(opt);
+      }
+      return;
+    }
+
     if (focusZone === "grid") {
       const row = Math.floor(safeGridIndex / COLUMNS);
       const col = safeGridIndex % COLUMNS;
@@ -837,6 +941,8 @@ export const VodView: React.FC<VodViewProps> = ({
         event.preventDefault();
         if (row > 0) {
           setGridIndex((prev) => Math.max(0, prev - COLUMNS));
+        } else if (!loading) {
+          setFocusZone("sort");
         } else {
           setFocusZone("tabs");
         }
@@ -1017,6 +1123,38 @@ export const VodView: React.FC<VodViewProps> = ({
               </span>
             </span>
 
+            {!loading && (
+              <div className="vod-sort-bar">
+                {SORT_OPTIONS.map((opt, idx) => {
+                  const isActive = sortMode === opt.mode;
+                  const isFocused = focusZone === "sort" && sortIndex === idx;
+                  const dirLabel = isActive
+                    ? `, ${t(sortDirection === "asc" ? "library.sortAsc" : "library.sortDesc")}`
+                    : "";
+                  return (
+                    <button
+                      type="button"
+                      key={opt.mode}
+                      data-sort-mode={opt.mode}
+                      data-sort-dir={isActive ? sortDirection : undefined}
+                      aria-pressed={isActive}
+                      aria-label={`${t(opt.labelKey)}${dirLabel}`}
+                      className={`vod-sort-btn ${isActive ? "active" : ""} ${isFocused ? "focused" : ""}`}
+                      onClick={() => {
+                        setFocusZone("sort");
+                        selectSortOption(opt);
+                      }}
+                    >
+                      <span>{t(opt.labelKey)}</span>
+                      {isActive && (
+                        <Icon name={sortDirection === "asc" ? "arrowUp" : "arrowDown"} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {loading && (
               <div className="vod-load" data-load-phase={loadProgress.phase}>
                 <div className="vod-load-meter">
@@ -1067,14 +1205,7 @@ export const VodView: React.FC<VodViewProps> = ({
                   <span>
                     {t("library.sort", {
                       mode: t(
-                        (
-                          {
-                            added: "library.sortAdded",
-                            name: "library.sortName",
-                            year: "library.sortYear",
-                            rating: "library.sortRating",
-                          } as const
-                        )[sortMode],
+                        (SORT_OPTIONS.find((o) => o.mode === sortMode) ?? SORT_OPTIONS[0]).labelKey,
                       ),
                       key: t("common.yellow"),
                     })}
