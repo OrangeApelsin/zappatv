@@ -6392,15 +6392,17 @@ html[dir="rtl"] .vod-load-stage { text-align: left; }
   height: 1080px;
   background: var(--bg-2);
   border-right: 1px solid var(--line);
-  padding: 60px 50px;
+  padding: 44px 44px 36px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  overflow: hidden;
 }
 
 .sr-poster {
-  width: 400px;
-  height: 600px;
+  flex-shrink: 0;
+  width: 260px;
+  height: 390px;
   border-radius: 16px;
   background-color: var(--bg-3);
   background-position: center;
@@ -6411,15 +6413,16 @@ html[dir="rtl"] .vod-load-stage { text-align: left; }
 }
 
 .sr-left-info {
-  margin-top: 30px;
+  flex-shrink: 0;
+  margin-top: 20px;
   width: 100%;
   text-align: center;
 }
 
 .sr-left-title {
-  font-size: 32px;
+  font-size: 30px;
   font-weight: 700;
-  color: #fff;
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6427,7 +6430,56 @@ html[dir="rtl"] .vod-load-stage { text-align: left; }
 
 .sr-left-meta {
   margin-top: 8px;
-  font-size: calc(20px * var(--scale));
+  font-size: calc(18px * var(--scale));
+  color: var(--text-2);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.sr-left-meta > * + * {
+  margin-inline-start: 12px;
+}
+.sr-left-rating {
+  color: var(--warn, #ffb44c);
+  font-weight: 700;
+}
+.sr-left-details {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  overflow-y: auto;
+  scrollbar-width: none;
+  text-align: start;
+}
+.sr-left-details::-webkit-scrollbar {
+  display: none;
+}
+.sr-left-details > * + * {
+  margin-top: 10px;
+}
+.sr-meta-row {
+  display: flex;
+  flex-direction: column;
+}
+.sr-meta-label {
+  font-size: calc(14px * var(--scale));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.sr-meta-value {
+  font-size: calc(18px * var(--scale));
+  line-height: 1.35;
+  color: var(--text);
+}
+.sr-left-plot {
+  margin: 4px 0 0;
+  font-size: calc(18px * var(--scale));
+  line-height: 1.4;
   color: var(--text-2);
 }
 
