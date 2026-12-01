@@ -47,3 +47,19 @@ describe("Reely Midnight Theme & #5EEAD4 Hover/Focus (TICKET-2601)", () => {
     expect(appCss).toContain('html[data-theme="reely"]');
   });
 });
+
+describe("Reely Magenta Theme (ZappaTV-android Parity, TICKET-2609)", () => {
+  const tokensCss = readFileSync("src/styles/tokens.css", "utf8");
+  const appCss = readFileSync("src/styles/app.css", "utf8");
+
+  test("defines Reely Magenta palette matching Android ReelyColorPalette", () => {
+    expect(tokensCss).toContain('html[data-theme="reely-magenta"]');
+    expect(tokensCss).toContain("--reely-magenta: #ff2a7a;");
+    expect(tokensCss).toContain("--reely-coral: #ff4e33;");
+    expect(tokensCss).toContain("--reely-spotlight: #1fd8f1;");
+    expect(tokensCss).toContain("--reely-marquee: #ffc53d;");
+    expect(tokensCss).toContain("--reely-ambient-glow:");
+    expect(appCss).toContain('html[data-theme="reely-magenta"]');
+    expect(appCss).toContain("text-decoration: none;");
+  });
+});

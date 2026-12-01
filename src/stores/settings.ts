@@ -87,6 +87,7 @@ export const FONT_SIZES = [
 export const THEMES = [
   { id: "aqua", label: "settings.themeAqua" },
   { id: "reely", label: "settings.themeReely" },
+  { id: "reely-magenta", label: "settings.themeReelyMagenta" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];

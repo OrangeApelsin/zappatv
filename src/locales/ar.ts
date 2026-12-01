@@ -160,6 +160,7 @@ export default {
   "settings.themeHint": "اختر لوحة الألوان للواجهة",
   "settings.themeAqua": "Aqua Translucent",
   "settings.themeReely": "Reely Midnight",
+  "settings.themeReelyMagenta": "Reely Magenta",
   "settings.releaseLock": "إلغاء القفل",
   "settings.textSize": "حجم النص",
   "settings.small": "صغير",
