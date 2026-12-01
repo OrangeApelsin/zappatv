@@ -588,3 +588,12 @@ test("themeId defaults to aqua, persists reely, and falls back on invalid values
   const reloaded = await load();
   assert.equal(reloaded.useSettings.getState().themeId, "aqua");
 });
+
+test("screensaverTimeout supports off (0s), persists, and validates", async () => {
+  const { useSettings, SCREENSAVER_TIMEOUTS, getScreensaverTimeoutSeconds } = await load();
+  assert.equal(SCREENSAVER_TIMEOUTS[0].id, "off");
+  assert.equal(getScreensaverTimeoutSeconds("off"), 0);
+  useSettings.getState().set("screensaverTimeout", "off");
+  const reloaded = await load();
+  assert.equal(reloaded.useSettings.getState().screensaverTimeout, "off");
+});

@@ -7307,6 +7307,70 @@ html[dir="rtl"] .up-next-meta {
   border: 1px solid rgba(46, 213, 115, 0.4);
 }
 
+.choice-stepper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 320px;
+  max-width: 440px;
+  min-height: 64px;
+  padding: 0 var(--s2);
+  border: 2px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--tonal);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+.choice-stepper-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.choice-stepper-arrow .icon {
+  width: 22px;
+  height: 22px;
+}
+.choice-stepper-value {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--s2);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.choice-stepper:focus {
+  outline: none;
+  background: var(--focus);
+  border-color: var(--focus);
+  color: var(--on-focus);
+}
+.choice-stepper:focus .choice-stepper-arrow {
+  color: var(--on-focus);
+}
+.sheet-body[data-stepper-locked="true"] .choice-stepper:focus {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.sheet-body[data-stepper-locked="true"] .choice-stepper:focus .choice-stepper-arrow {
+  color: var(--accent);
+}
+html[data-theme="reely"] .choice-stepper:hover {
+  background: var(--hover-accent);
+  border-color: var(--hover-accent);
+  color: var(--hover-text);
+}
+html[data-theme="reely"] .choice-stepper:hover .choice-stepper-arrow {
+  color: var(--hover-text);
+}
+
 .locked-state,
 .vod-cat-lock {
   display: inline-flex;

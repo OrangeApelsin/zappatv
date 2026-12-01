@@ -1,4 +1,6 @@
+import { useCallback, useEffect, useRef } from "react";
 import { useLocale } from "../../hooks/useLocale";
+import { Icon } from "../Icon";
 
 /**
  * The three controls every settings section is built from.
@@ -83,21 +85,71 @@ export function Choice<T extends string>({
   value: T;
   onChange: (id: T) => void;
 }) {
+  const { direction } = useLocale();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const currentIndex = Math.max(
+    0,
+    options.findIndex((o) => o.id === value),
+  );
+  const current = options[currentIndex] ?? options[0];
+
+  const step = useCallback(
+    (delta: -1 | 1) => {
+      if (!options.length) return;
+      const next = (currentIndex + delta + options.length) % options.length;
+      const target = options[next];
+      if (target) onChange(target.id);
+    },
+    [currentIndex, onChange, options],
+  );
+
+  const stepRef = useRef(step);
+  stepRef.current = step;
+
+  useEffect(() => {
+    const el = buttonRef.current;
+    if (!el) return;
+    const onStep = (event: Event) => {
+      const detail = (event as CustomEvent<number>).detail;
+      if (detail === -1 || detail === 1) stepRef.current(detail);
+    };
+    el.addEventListener("zappa:step", onStep);
+    return () => el.removeEventListener("zappa:step", onStep);
+  }, []);
+
+  if (!current) return null;
+
   return (
-    <>
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          className={`chip ${o.id === value ? "on" : ""}`}
-          aria-label={`${label}, ${o.label}`}
-          aria-pressed={o.id === value}
-          onClick={() => onChange(o.id)}
-        >
-          <span>{o.label}</span>
-        </button>
-      ))}
-    </>
+    <button
+      ref={buttonRef}
+      type="button"
+      className="choice-stepper"
+      data-choice-stepper="true"
+      aria-label={`${label}, ${current.label}`}
+      onClick={() => step(1)}
+    >
+      <span
+        className="choice-stepper-arrow prev"
+        aria-hidden="true"
+        onClick={(event) => {
+          event.stopPropagation();
+          step(-1);
+        }}
+      >
+        <Icon name={direction === "rtl" ? "chevronRight" : "chevronLeft"} />
+      </span>
+      <span className="choice-stepper-value">{current.label}</span>
+      <span
+        className="choice-stepper-arrow next"
+        aria-hidden="true"
+        onClick={(event) => {
+          event.stopPropagation();
+          step(1);
+        }}
+      >
+        <Icon name={direction === "rtl" ? "chevronLeft" : "chevronRight"} />
+      </span>
+    </button>
   );
 }
 

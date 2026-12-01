@@ -175,6 +175,7 @@ export function getUpNextSeconds(duration: UpNextDuration): number {
 }
 
 export const SCREENSAVER_TIMEOUTS = [
+  { id: "off", label: "common.off", seconds: 0 },
   { id: "1m", label: "settings.timeout1m", seconds: 60 },
   { id: "3m", label: "settings.timeout3m", seconds: 180 },
   { id: "5m", label: "settings.timeout5m", seconds: 300 },
