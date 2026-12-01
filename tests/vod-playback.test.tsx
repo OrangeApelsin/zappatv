@@ -122,6 +122,8 @@ describe("VOD Playback State Machine & Remote Key Laws (TICKET-805)", () => {
 
   test("BACK keeps VOD playing in background when returning to grid, while OSD Stop stops playback", async () => {
     await startMovie();
+    setPlaybackTime(240, 3600);
+    await settle(1000);
 
     // 1. Open OSD
     press(KEY.UP);
