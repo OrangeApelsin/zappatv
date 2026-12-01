@@ -6698,12 +6698,14 @@ html[dir="rtl"] .vod-load-stage { text-align: left; }
   stroke: var(--on-focus);
   color: var(--on-focus);
 }
-html[data-theme="reely"] #view-vod-details .media-icon-actions .btn.media-icon-btn:hover {
+html[data-theme="reely"] #view-vod-details .media-icon-actions .btn.media-icon-btn:hover,
+html[data-theme="reely-magenta"] #view-vod-details .media-icon-actions .btn.media-icon-btn:hover {
   background: var(--hover-accent);
   border-color: var(--hover-accent);
   color: var(--hover-text);
 }
-html[data-theme="reely"] #view-vod-details .media-icon-actions .btn.media-icon-btn:hover .icon {
+html[data-theme="reely"] #view-vod-details .media-icon-actions .btn.media-icon-btn:hover .icon,
+html[data-theme="reely-magenta"] #view-vod-details .media-icon-actions .btn.media-icon-btn:hover .icon {
   stroke: var(--hover-text);
   color: var(--hover-text);
 }
@@ -7573,12 +7575,14 @@ html[dir="rtl"] .up-next-meta {
 .sheet-body[data-stepper-locked="true"] .choice-stepper:focus .choice-stepper-arrow {
   color: var(--accent);
 }
-html[data-theme="reely"] .choice-stepper:hover {
+html[data-theme="reely"] .choice-stepper:hover,
+html[data-theme="reely-magenta"] .choice-stepper:hover {
   background: var(--hover-accent);
   border-color: var(--hover-accent);
   color: var(--hover-text);
 }
-html[data-theme="reely"] .choice-stepper:hover .choice-stepper-arrow {
+html[data-theme="reely"] .choice-stepper:hover .choice-stepper-arrow,
+html[data-theme="reely-magenta"] .choice-stepper:hover .choice-stepper-arrow {
   color: var(--hover-text);
 }
 
@@ -7591,7 +7595,14 @@ html[data-theme="reely"] .choice-stepper:hover .choice-stepper-arrow {
   margin-inline-start: 6px;
 }
 
-/* ---- Reely Midnight Theme Hover & Focus Accent (#5EEAD4) ---------------- */
+/* ---- Reely Themes Hover, Focus Accent & Ambient Glow ---------------- */
+html[data-theme="reely-magenta"] .sheet,
+html[data-theme="reely-magenta"] #view-vod,
+html[data-theme="reely-magenta"] #view-series,
+html[data-theme="reely-magenta"] #view-start {
+  background-color: var(--bg);
+  background-image: var(--reely-ambient-glow);
+}
 html[data-theme="reely"] .btn:hover,
 html[data-theme="reely"] .chip:hover,
 html[data-theme="reely"] .switch:hover,
@@ -7604,21 +7615,65 @@ html[data-theme="reely"] .sr-ep:hover,
 html[data-theme="reely"] .row:hover,
 html[data-theme="reely"] .home-btn:hover,
 html[data-theme="reely"] .home-now-playing:hover,
-html[data-theme="reely"] .pin-keypad-btn:hover {
+html[data-theme="reely"] .pin-keypad-btn:hover,
+html[data-theme="reely-magenta"] .btn:hover,
+html[data-theme="reely-magenta"] .chip:hover,
+html[data-theme="reely-magenta"] .switch:hover,
+html[data-theme="reely-magenta"] .option-picker-current:hover,
+html[data-theme="reely-magenta"] .option-picker-option:hover,
+html[data-theme="reely-magenta"] .vod-tab:hover,
+html[data-theme="reely-magenta"] .vod-cat:hover,
+html[data-theme="reely-magenta"] .sr-season:hover,
+html[data-theme="reely-magenta"] .sr-ep:hover,
+html[data-theme="reely-magenta"] .row:hover,
+html[data-theme="reely-magenta"] .home-btn:hover,
+html[data-theme="reely-magenta"] .home-now-playing:hover,
+html[data-theme="reely-magenta"] .pin-keypad-btn:hover {
   background: var(--hover-accent);
   color: var(--hover-text);
   border-color: var(--hover-accent);
 }
-html[data-theme="reely"] .home-tile:hover {
+html[data-theme="reely"] .home-tile:hover,
+html[data-theme="reely-magenta"] .home-tile:hover {
   border-color: var(--hover-accent);
   box-shadow: var(--focus-glow-lg);
 }
-html[data-theme="reely"] .vod-tile:hover .vod-poster {
+html[data-theme="reely"] .vod-tile:hover .vod-poster,
+html[data-theme="reely-magenta"] .vod-tile:hover .vod-poster {
   border-color: var(--hover-accent);
   box-shadow: 0 0 0 4px var(--hover-accent), 0 8px 24px rgba(0, 0, 0, 0.6);
 }
 html[data-theme="reely"] .vod-cat:hover .vod-cat-count,
 html[data-theme="reely"] .sr-ep:hover .sr-ep-sub,
-html[data-theme="reely"] .sr-ep:hover .sr-ep-num {
+html[data-theme="reely"] .sr-ep:hover .sr-ep-num,
+html[data-theme="reely-magenta"] .vod-cat:hover .vod-cat-count,
+html[data-theme="reely-magenta"] .sr-ep:hover .sr-ep-sub,
+html[data-theme="reely-magenta"] .sr-ep:hover .sr-ep-num {
   color: var(--hover-text);
+}
+
+/* Keep hover color highlight cleanly on focus without underlining interactive options */
+.btn,
+.chip,
+.vod-tab,
+.sr-season,
+.choice-stepper,
+.option-picker-current,
+.option-picker-option,
+.settings-menu-item,
+.content-option {
+  text-decoration: none;
+}
+html[data-theme="reely-magenta"] .btn:focus,
+html[data-theme="reely-magenta"] .vod-tab.focused,
+html[data-theme="reely-magenta"] .sr-season.focused,
+html[data-theme="reely-magenta"] .choice-stepper:focus,
+html[data-theme="reely-magenta"] .option-picker-current:focus,
+html[data-theme="reely-magenta"] .option-picker-option:focus,
+html[data-theme="reely-magenta"] .content-option.focused,
+html[data-theme="reely-magenta"] .pane.focused .row.selected {
+  background: var(--hover-accent);
+  color: var(--hover-text);
+  border-color: var(--hover-accent);
+  text-decoration: none;
 }
