@@ -78,3 +78,14 @@ describe("Theme-Driven Colorful Icons (TICKET-2610)", () => {
     expect(appCss).toMatch(/\.vod-tab\s+\.icon\s*\{[^}]*margin-right:\s*10px;/);
   });
 });
+
+describe("Flat Button & Control Styling Across Non-Home Screens (TICKET-2615)", () => {
+  const appCss = readFileSync("src/styles/app.css", "utf8");
+
+  test("flattens non-Home buttons, steppers, pickers, and tabs while excluding .home-btn and Home panels", () => {
+    expect(appCss).toContain(".btn:not(.home-btn):not(.home-header-btn)");
+    expect(appCss).toContain(".choice-stepper,");
+    expect(appCss).toContain(".option-picker-current,");
+    expect(appCss).toContain("text-shadow: 0 0 14px var(--focus-ring);");
+  });
+});

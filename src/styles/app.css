@@ -7735,13 +7735,6 @@ html[data-theme="reely-magenta"] .sr-ep:hover .sr-ep-num {
 .content-option {
   text-decoration: none;
 }
-html[data-theme="reely-magenta"] .btn:focus,
-html[data-theme="reely-magenta"] .vod-tab.focused,
-html[data-theme="reely-magenta"] .sr-season.focused,
-html[data-theme="reely-magenta"] .choice-stepper:focus,
-html[data-theme="reely-magenta"] .option-picker-current:focus,
-html[data-theme="reely-magenta"] .option-picker-option:focus,
-html[data-theme="reely-magenta"] .content-option.focused,
 html[data-theme="reely-magenta"] .pane.focused .row.selected {
   background: var(--hover-accent);
   color: var(--hover-text);
@@ -7806,10 +7799,176 @@ html[data-theme="reely-magenta"] .pane.focused .row.selected {
 .home-btn:focus .ico,
 .pane.focused .row.selected .icon,
 .settings-row.selected .icon,
-.vod-cat.focused .vod-cat-icon,
-.choice-stepper:focus .choice-stepper-arrow,
-.option-picker-current:focus .option-picker-chevron,
-.btn:focus .icon {
+.vod-cat.focused .vod-cat-icon {
   color: var(--on-focus);
   stroke: currentColor;
+}
+
+/* ---- Flat Button & Control System (TICKET-2615) ------------------------- */
+/* Removes resting & focus/hover backgrounds and borders on all non-Home
+   buttons, tabs, steppers, and pickers while keeping Home screen cards/buttons
+   and clean text/icon + glow focus highlights across all themes. */
+.btn:not(.home-btn):not(.home-header-btn),
+.btn.tonal:not(.home-btn):not(.home-header-btn),
+.btn.filled:not(.home-btn):not(.home-header-btn),
+.chip,
+.vod-tab,
+.vod-sort-btn,
+.sr-season,
+.vod-btn,
+.vod-btn-primary,
+.vod-btn-stop,
+#view-vod-details .media-icon-actions .btn.media-icon-btn,
+#view-vod-details .media-side-actions .btn,
+.pin-keypad-btn,
+#upNextCard #cancelNextBtn,
+.settings-close,
+.settings-detail-back,
+.settings-icon-action,
+.media-back,
+.content-option,
+.choice-stepper,
+.option-picker-current,
+.option-picker-option,
+.switch {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.vod-tab.active,
+.vod-sort-btn.active,
+.sr-season.active,
+.content-option.selected,
+.option-picker-option.selected,
+.btn:not(.home-btn):not(.home-header-btn)[aria-pressed="true"],
+.settings-icon-action[aria-pressed="true"],
+.vod-tab[data-tool="nowPlaying"] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+}
+
+.vod-btn-stop,
+.btn.danger:not(.home-btn):not(.home-header-btn) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--danger);
+}
+
+.btn:not(.home-btn):not(.home-header-btn):focus,
+.btn:not(.home-btn):not(.home-header-btn):hover,
+.media-details.focused .media-play-action.selected,
+#view-vod-details .media-icon-actions .btn.media-icon-btn:focus,
+#view-vod-details .media-icon-actions .btn.media-icon-btn.selected,
+#view-vod-details .media-icon-actions .btn.media-icon-btn:hover,
+#view-vod-details .media-side-actions .btn:focus,
+#view-vod-details .media-play-action:not(.media-icon-btn):focus,
+.chip:focus,
+.vod-tab.focused,
+.vod-tab:hover,
+.vod-tab[data-tool="nowPlaying"].focused,
+.vod-sort-btn.focused,
+.vod-sort-btn:hover,
+.sr-season.focused,
+.sr-season:hover,
+.sr-actions .sr-now-playing.focused,
+.vod-btn.focused,
+.vod-btn:hover,
+.vod-btn-primary.focused,
+.pin-keypad-btn:focus,
+.pin-keypad-btn:hover,
+#upNextCard #cancelNextBtn:focus,
+#upNextCard #cancelNextBtn.focused,
+.settings-close:focus,
+.sheet-rail.focused .settings-close.selected,
+.settings-detail-back:focus,
+.settings-icon-action:focus,
+.pane.focused .media-back.selected,
+.media-back:hover,
+.content-option.focused,
+.choice-stepper:focus,
+.choice-stepper:hover,
+.option-picker-current:focus,
+.option-picker-current:hover,
+.option-picker-option:focus,
+.option-picker-option:hover,
+.switch:focus,
+.switch:hover,
+html[data-theme="reely"] .btn:not(.home-btn):not(.home-header-btn):hover,
+html[data-theme="reely"] .chip:hover,
+html[data-theme="reely"] .switch:hover,
+html[data-theme="reely"] .option-picker-current:hover,
+html[data-theme="reely"] .option-picker-option:hover,
+html[data-theme="reely"] .choice-stepper:hover,
+html[data-theme="reely"] .vod-tab:hover,
+html[data-theme="reely"] .sr-season:hover,
+html[data-theme="reely"] .pin-keypad-btn:hover,
+html[data-theme="reely"] #view-vod-details .media-icon-actions .btn.media-icon-btn:hover,
+html[data-theme="reely-magenta"] .btn:not(.home-btn):not(.home-header-btn):hover,
+html[data-theme="reely-magenta"] .chip:hover,
+html[data-theme="reely-magenta"] .switch:hover,
+html[data-theme="reely-magenta"] .option-picker-current:hover,
+html[data-theme="reely-magenta"] .option-picker-option:hover,
+html[data-theme="reely-magenta"] .choice-stepper:hover,
+html[data-theme="reely-magenta"] .vod-tab:hover,
+html[data-theme="reely-magenta"] .sr-season:hover,
+html[data-theme="reely-magenta"] .pin-keypad-btn:hover,
+html[data-theme="reely-magenta"] #view-vod-details .media-icon-actions .btn.media-icon-btn:hover {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
+  color: var(--hover-accent, var(--focus));
+  text-shadow: 0 0 14px var(--focus-ring);
+  text-decoration: none;
+}
+
+.vod-btn-stop.focused,
+.vod-btn-stop:hover,
+.btn.danger:not(.home-btn):not(.home-header-btn):focus,
+.btn.danger:not(.home-btn):not(.home-header-btn):hover {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--danger);
+  text-shadow: 0 0 16px rgba(255, 107, 138, 0.55);
+}
+
+.btn:not(.home-btn):not(.home-header-btn):focus .icon,
+.btn:not(.home-btn):not(.home-header-btn):hover .icon,
+#view-vod-details .media-icon-actions .btn.media-icon-btn:focus .icon,
+#view-vod-details .media-icon-actions .btn.media-icon-btn.selected .icon,
+#view-vod-details .media-icon-actions .btn.media-icon-btn:hover .icon,
+.vod-tab.focused .icon,
+.vod-tab:hover .icon,
+.vod-sort-btn.focused .icon,
+.vod-sort-btn:hover .icon,
+.sr-season.focused .icon,
+.vod-btn.focused .icon,
+.vod-btn:hover .icon,
+.choice-stepper:focus .choice-stepper-arrow,
+.choice-stepper:hover .choice-stepper-arrow,
+.option-picker-current:focus .option-picker-chevron,
+.option-picker-current:hover .option-picker-chevron {
+  color: var(--hover-accent, var(--focus));
+  stroke: currentColor;
+}
+
+.vod-btn-stop.focused .icon,
+.vod-btn-stop:hover .icon,
+.btn.danger:not(.home-btn):not(.home-header-btn):focus .icon {
+  color: var(--danger);
+  stroke: currentColor;
+}
+
+.sheet-body[data-stepper-locked="true"] .choice-stepper:focus {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--accent);
+  text-shadow: 0 0 14px var(--accent-wash);
+}
+.sheet-body[data-stepper-locked="true"] .choice-stepper:focus .choice-stepper-arrow {
+  color: var(--accent);
 }
