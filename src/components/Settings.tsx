@@ -11,7 +11,7 @@ import { Playback } from "./settings/Behaviour";
 import { Playlists } from "./settings/Playlists";
 import { Devices } from "./settings/Devices";
 import type { RemoteAccessControl } from "../hooks/useRemoteAccess";
-import { ASPECTS, FONT_SIZES, useSettings } from "../stores/settings";
+import { ASPECTS, FONT_SIZES, THEMES, useSettings } from "../stores/settings";
 import { APP_VERSION } from "../meta";
 
 export interface SettingsDetailNavigation {
@@ -83,9 +83,10 @@ export function Settings({
   const getSectionSubtitle = (id: Section): string => {
     switch (id) {
       case "appearance": {
+        const themeKey = THEMES.find((opt) => opt.id === settings.themeId)?.label ?? "settings.themeAqua";
         const font = FONT_SIZES.find((f) => f.id === settings.fontSizeId)?.label ?? "Medium";
         const logos = settings.showLogos ? "Logos on" : "Logos off";
-        return `Aqua Translucent · ${font} · ${logos}`;
+        return `${t(themeKey)} · ${font} · ${logos}`;
       }
       case "playback": {
         const aspect = ASPECTS.find((a) => a.id === settings.aspectId)?.label ?? "Auto";

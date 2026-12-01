@@ -84,6 +84,19 @@ export const FONT_SIZES = [
   { id: "xl", label: "Extra large", scale: 1.3 },
 ];
 
+export const THEMES = [
+  { id: "aqua", label: "settings.themeAqua" },
+  { id: "reely", label: "settings.themeReely" },
+] as const;
+
+export type ThemeId = (typeof THEMES)[number]["id"];
+
+export function applyDocumentTheme(themeId: ThemeId): void {
+  if (typeof document !== "undefined") {
+    document.documentElement.setAttribute("data-theme", themeId);
+  }
+}
+
 export const SUBTITLE_SIZES = [
   { id: "s", label: "settings.small" },
   { id: "m", label: "settings.medium" },
@@ -259,6 +272,7 @@ export interface Playlist {
 
 interface Settings {
   locale: LocalePreference;
+  themeId: ThemeId;
   fontSizeId: string;
   playlists: Playlist[];
   activePlaylistId: string;
@@ -322,6 +336,7 @@ const KEY = "openiptv.settings";
 // by the app rather than by them. The first run asks for a URL instead.
 const DEFAULTS = {
   locale: "system" as LocalePreference,
+  themeId: "aqua" as ThemeId,
   fontSizeId: "m",
   playlists: [] as Playlist[],
   activePlaylistId: "",
@@ -443,6 +458,9 @@ function load(): typeof DEFAULTS {
     if (key in saved) merged[key] = saved[key];
   }
   if (!isLocalePreference(merged.locale)) merged.locale = DEFAULTS.locale;
+  if (!THEMES.some((opt) => opt.id === merged.themeId)) {
+    merged.themeId = DEFAULTS.themeId;
+  }
   if (merged.startScreen !== "home" && merged.startScreen !== "live") {
     merged.startScreen = DEFAULTS.startScreen;
   }

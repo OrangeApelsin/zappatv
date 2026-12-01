@@ -100,6 +100,16 @@
   --control-on: #4c8dff;
   --focus: #ffffff;
   --border-focus: #ffffff;
+  --focus-tint: rgba(56, 139, 253, 0.28);
+  --focus-tint-strong: rgba(56, 139, 253, 0.32);
+  --focus-border: rgba(56, 189, 248, 0.85);
+  --focus-border-strong: rgba(56, 189, 248, 0.9);
+  --focus-glow: 0 8px 24px rgba(0, 194, 255, 0.25), inset 0 0 16px rgba(56, 189, 248, 0.12);
+  --focus-glow-lg: 0 16px 40px rgba(0, 194, 255, 0.25), inset 0 0 20px rgba(56, 189, 248, 0.12);
+  --focus-ring: rgba(56, 139, 253, 0.45);
+  --hover-accent: var(--focus);
+  --hover-text: var(--on-focus);
+  --hover-bg: var(--accent-wash);
   --danger: #ff6b6b;
   /* A channel that will not play is a disappointment rather than a danger, and One UI reserves
      red for rejecting something. Amber says "not right" without saying "stop". */
@@ -206,6 +216,69 @@
    * 180ms is still unhurried and takes 70ms out of the wait.
    */
   --t-panel: 180ms;
+}
+
+/* Reely Midnight theme (from docs/theme.md) with #5EEAD4 as hover & focus-accent color.
+   All rgba() expressions use comma-separated syntax for Chromium 63 (Tizen 5.0) parity. */
+html[data-theme="reely"] {
+  --reely-obsidian: #0b0a14;
+  --reely-midnight: #161526;
+  --reely-magenta: #ff2a7a;
+  --reely-violet: #9b2682;
+  --reely-coral: #ff4e33;
+  --reely-icy: #e6faff;
+  --reely-spotlight: #1fd8f1;
+  --reely-marquee: #ffc53d;
+  --reely-signal: #5b8cff;
+  --reely-hover: #5eead4;
+
+  --bg: #0b0a14;
+  --bg-2: #161526;
+  --bg-3: #23203c;
+  --surface: rgba(22, 21, 38, 0.88);
+  --surface-1: rgba(22, 21, 38, 0.88);
+  --surface-2: rgba(35, 32, 60, 0.92);
+  --surface-3: rgba(41, 45, 77, 0.94);
+  --over-video: rgba(11, 10, 20, 0.9);
+  --sheet: #0b0a14;
+  --lift: 0 18px 44px rgba(4, 3, 12, 0.65), inset 0 0 0 1px rgba(230, 250, 255, 0.16);
+
+  --text: #f8fafc;
+  --text-2: #b8c0d6;
+  --text-3: rgba(230, 250, 255, 0.56);
+  --on-focus: #0b0a14;
+  --on-accent: #0b0a14;
+
+  --accent: #ff2a7a;
+  --accent-dim: rgba(155, 38, 130, 0.44);
+  --accent-wash: rgba(255, 42, 122, 0.22);
+  --glow: rgba(94, 234, 212, 0.18);
+  --hue2: #1fd8f1;
+  --control-on: #ff2a7a;
+  --focus: #5eead4;
+  --border-focus: #5eead4;
+  --focus-tint: rgba(94, 234, 212, 0.24);
+  --focus-tint-strong: rgba(94, 234, 212, 0.30);
+  --focus-border: #5eead4;
+  --focus-border-strong: #5eead4;
+  --focus-glow: 0 8px 24px rgba(94, 234, 212, 0.25), inset 0 0 16px rgba(94, 234, 212, 0.14);
+  --focus-glow-lg: 0 16px 40px rgba(94, 234, 212, 0.28), inset 0 0 20px rgba(94, 234, 212, 0.16);
+  --focus-ring: rgba(94, 234, 212, 0.45);
+  --hover-accent: #5eead4;
+  --hover-text: #0b0a14;
+  --hover-bg: rgba(94, 234, 212, 0.22);
+  --danger: #ff6b8a;
+  --warn: #ffc53d;
+  --warn-dim: rgba(255, 197, 61, 0.18);
+  --line: rgba(230, 250, 255, 0.16);
+  --tonal: rgba(35, 32, 60, 0.65);
+
+  --visual-movies: #5b8cff;
+  --visual-series: #ff2a7a;
+  --color-info: #1fd8f1;
+  --color-warning: #ffc53d;
+  --color-success: #5eead4;
+  --color-danger: #ff6b8a;
 }
 
 @media (prefers-reduced-motion: reduce) {

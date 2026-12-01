@@ -86,6 +86,7 @@ import { usePersonal } from "./stores/personal";
 import { useParentalSession } from "./stores/parental";
 import {
   ASPECTS,
+  applyDocumentTheme,
   getScreensaverTimeoutSeconds,
   getUpNextSeconds,
   isCategoryLocked,
@@ -275,6 +276,7 @@ export default function App() {
       screensaverTimeout: s.screensaverTimeout,
       parentalPin: s.parentalPin,
       lockedCategoryKeys: s.lockedCategoryKeys,
+      themeId: s.themeId,
       fontSizeId: s.fontSizeId,
       scale: s.scale,
       set: s.set,
@@ -300,6 +302,10 @@ export default function App() {
   useLayoutEffect(() => {
     applyDocumentLocale(locale);
   }, [locale]);
+
+  useLayoutEffect(() => {
+    applyDocumentTheme(settings.themeId);
+  }, [settings.themeId]);
 
   const inlineStart = direction === "rtl" ? KEY.RIGHT : KEY.LEFT;
   const inlineEnd = direction === "rtl" ? KEY.LEFT : KEY.RIGHT;
