@@ -48,6 +48,13 @@ const ENGLISH = {
   "library.toggleFavourite": "Toggle favourite",
   "library.addFavourite": "Add favourite",
   "library.removeFavourite": "Remove favourite",
+  "library.overview": "Overview",
+  "library.cast": "Cast",
+  "library.director": "Director",
+  "library.genre": "Genre",
+  "library.releaseDate": "Release date",
+  "library.country": "Country",
+  "library.mediaSpecs": "Format",
   "library.emptyFavourites":
     "No favourites yet. Turn off Favourites, select a title and choose Add favourite or press Green.",
   "library.emptyResume": "No titles with resume points yet.",

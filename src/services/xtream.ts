@@ -73,6 +73,16 @@ export interface XtreamMovieDetail extends XtreamMovie {
   genre: string;
   releaseDate: string;
   durationSeconds?: number;
+  country?: string;
+  age?: string;
+  backdrop?: string;
+  tmdbId?: string;
+  youtubeTrailer?: string;
+  videoCodec?: string;
+  videoResolution?: string;
+  audioCodec?: string;
+  bitrate?: number;
+  added?: number;
 }
 
 export interface XtreamSeriesDetail extends XtreamSeries {
@@ -82,6 +92,12 @@ export interface XtreamSeriesDetail extends XtreamSeries {
   genre: string;
   releaseDate: string;
   episodes: XtreamEpisode[];
+  country?: string;
+  age?: string;
+  backdrop?: string;
+  tmdbId?: string;
+  youtubeTrailer?: string;
+  episodeRunTime?: string;
 }
 
 export interface XtreamProgramme {
@@ -503,6 +519,24 @@ const durationSeconds = (value: Record<string, unknown>): number | undefined => 
   return parts[0] * 3600 + parts[1] * 60 + parts[2];
 };
 
+const firstAddress = (value: unknown, base: string): string => {
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const resolved = address(entry, base);
+      if (resolved) return resolved;
+    }
+    return "";
+  }
+  return address(value, base);
+};
+
+const resolutionText = (video: Record<string, unknown>): string => {
+  const width = integer(video.width);
+  const height = integer(video.height);
+  if (width && height) return `${width}×${height}`;
+  return "";
+};
+
 export async function loadXtreamMovieDetail(
   session: XtreamSession,
   playlistId: string,
@@ -513,6 +547,29 @@ export async function loadXtreamMovieDetail(
   const info = detailRecord(payload, "info");
   const movie = detailRecord(payload, "movie_data");
   const duration = durationSeconds(info);
+  const releaseDate =
+    text(info.releasedate) || text(info.releaseDate) || text(info.release_date);
+  const backdrop = firstAddress(
+    info.backdrop_path ?? info.backdrop ?? info.cover_big,
+    session.streamOrigin,
+  );
+  const country = text(info.country);
+  const age = text(info.age) || text(info.mpaa_rating) || text(info.mpaa);
+  const tmdbId = text(info.tmdb_id) || text(info.tmdb) || text(movie.tmdb_id);
+  const youtubeTrailer = text(info.youtube_trailer) || text(info.trailer);
+  const video = isRecord(info.video) ? info.video : {};
+  const audio = isRecord(info.audio) ? info.audio : {};
+  const videoCodec = text(video.codec_name).toUpperCase();
+  const videoResolution = resolutionText(video);
+  const audioCodecName = text(audio.codec_name).toUpperCase();
+  const audioChannels = integer(audio.channels);
+  const audioCodec = audioCodecName
+    ? audioChannels
+      ? `${audioCodecName} ${audioChannels}ch`
+      : audioCodecName
+    : "";
+  const bitrate = integer(info.bitrate);
+  const added = integer(movie.added) ?? integer(info.added);
   return {
     key: itemKey(playlistId, "movie", streamId),
     streamId,
@@ -523,14 +580,24 @@ export async function loadXtreamMovieDetail(
       session.streamOrigin,
     ),
     extension: text(movie.container_extension),
-    year: text(movie.year) || text(info.year),
+    year: text(movie.year) || text(info.year) || releaseDate.slice(0, 4),
     rating: formatXtreamRating(info.rating) || text(movie.rating),
-    plot: text(info.plot),
-    cast: text(info.cast),
+    plot: text(info.plot) || text(info.description) || text(info.overview),
+    cast: text(info.cast) || text(info.actors),
     director: text(info.director),
     genre: text(info.genre),
-    releaseDate: text(info.releasedate) || text(info.releaseDate),
+    releaseDate,
     ...(duration !== undefined ? { durationSeconds: duration } : {}),
+    ...(country ? { country } : {}),
+    ...(age ? { age } : {}),
+    ...(backdrop ? { backdrop } : {}),
+    ...(tmdbId ? { tmdbId } : {}),
+    ...(youtubeTrailer ? { youtubeTrailer } : {}),
+    ...(videoCodec ? { videoCodec } : {}),
+    ...(videoResolution ? { videoResolution } : {}),
+    ...(audioCodec ? { audioCodec } : {}),
+    ...(bitrate !== undefined && bitrate > 0 ? { bitrate } : {}),
+    ...(added !== undefined ? { added } : {}),
   };
 }
 
@@ -573,7 +640,17 @@ export async function loadXtreamSeriesDetail(
       }
     }
   }
-  const releaseDate = text(info.releaseDate) || text(info.release_date);
+  const releaseDate =
+    text(info.releaseDate) || text(info.release_date) || text(info.releasedate);
+  const backdrop = firstAddress(
+    info.backdrop_path ?? info.backdrop,
+    session.streamOrigin,
+  );
+  const country = text(info.country);
+  const age = text(info.age) || text(info.mpaa_rating) || text(info.mpaa);
+  const tmdbId = text(info.tmdb_id) || text(info.tmdb);
+  const youtubeTrailer = text(info.youtube_trailer) || text(info.trailer);
+  const episodeRunTime = text(info.episode_run_time);
   return {
     key: seriesKey,
     seriesId,
@@ -582,12 +659,18 @@ export async function loadXtreamSeriesDetail(
     logo: address(info.cover, session.streamOrigin),
     year: text(info.year) || releaseDate.slice(0, 4),
     rating: formatXtreamRating(info.rating),
-    plot: text(info.plot),
-    cast: text(info.cast),
+    plot: text(info.plot) || text(info.description) || text(info.overview),
+    cast: text(info.cast) || text(info.actors),
     director: text(info.director),
     genre: text(info.genre),
     releaseDate,
     episodes,
+    ...(country ? { country } : {}),
+    ...(age ? { age } : {}),
+    ...(backdrop ? { backdrop } : {}),
+    ...(tmdbId ? { tmdbId } : {}),
+    ...(youtubeTrailer ? { youtubeTrailer } : {}),
+    ...(episodeRunTime ? { episodeRunTime } : {}),
   };
 }
 

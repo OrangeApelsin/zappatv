@@ -39,6 +39,13 @@ export default {
   "library.toggleFavourite": "Markera favorit",
   "library.addFavourite": "Lägg till favorit",
   "library.removeFavourite": "Ta bort favorit",
+  "library.overview": "Handling",
+  "library.cast": "Skådespelare",
+  "library.director": "Regissör",
+  "library.genre": "Genre",
+  "library.releaseDate": "Utgivningsdatum",
+  "library.country": "Land",
+  "library.mediaSpecs": "Format",
   "library.emptyFavourites":
     "Inga favoriter ännu. Stäng av Favoriter, välj en titel och välj Lägg till favorit eller tryck Grön.",
   "library.emptyResume": "Inga titlar med sparad position ännu.",
