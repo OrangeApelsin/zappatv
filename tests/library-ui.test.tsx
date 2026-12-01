@@ -419,35 +419,36 @@ test("movie resume, progress boundaries, STOP, and completion restore its detail
     JSON.stringify({
       favourites: [],
       lastPlayed: null,
-      progress: [{ itemKey: "xtream:pl-1:movie:100", seconds: 35, duration: 120 }],
+      progress: [{ itemKey: "xtream:pl-1:movie:100", seconds: 215, duration: 600 }],
+      watched: [],
     }),
   );
   await startMovie();
-  expect(playCalls[0][3]).toBe(35);
+  expect(playCalls[0][3]).toBe(215);
 
-  setPlaybackTime(49, 120);
+  setPlaybackTime(229, 600);
   await settle(1000);
   let saved = JSON.parse(localStorage.getItem("openiptv.personal") ?? "{}");
-  expect(saved.progress[0].seconds).toBe(35);
-  setPlaybackTime(50, 120);
+  expect(saved.progress[0].seconds).toBe(215);
+  setPlaybackTime(230, 600);
   await settle(1000);
   saved = JSON.parse(localStorage.getItem("openiptv.personal") ?? "{}");
-  expect(saved.progress[0].seconds).toBe(50);
+  expect(saved.progress[0].seconds).toBe(230);
 
-  setPlaybackTime(54, 120);
+  setPlaybackTime(234, 600);
   await settle(1000);
   Object.defineProperty(document, "hidden", { configurable: true, value: true });
   document.dispatchEvent(new Event("visibilitychange"));
   saved = JSON.parse(localStorage.getItem("openiptv.personal") ?? "{}");
-  expect(saved.progress[0].seconds).toBe(54);
+  expect(saved.progress[0].seconds).toBe(234);
   Object.defineProperty(document, "hidden", { configurable: true, value: false });
 
-  setPlaybackTime(55, 120);
+  setPlaybackTime(235, 600);
   await settle(1000);
   press(KEY.PAUSE);
   await settle(0);
   saved = JSON.parse(localStorage.getItem("openiptv.personal") ?? "{}");
-  expect(saved.progress[0].seconds).toBe(55);
+  expect(saved.progress[0].seconds).toBe(235);
   press(KEY.PLAY);
 
   press(KEY.STOP);
@@ -455,7 +456,7 @@ test("movie resume, progress boundaries, STOP, and completion restore its detail
   expect(panelOpen()).toBe(true);
   expect(screen.getByText("A provider supplied plot")).toBeTruthy();
   saved = JSON.parse(localStorage.getItem("openiptv.personal") ?? "{}");
-  expect(saved.progress[0].seconds).toBe(55);
+  expect(saved.progress[0].seconds).toBe(235);
 
   fireEvent.click(screen.getByRole("button", { name: /Resume/ }));
   await settle(0);
@@ -464,6 +465,8 @@ test("movie resume, progress boundaries, STOP, and completion restore its detail
   expect(panelOpen()).toBe(true);
   saved = JSON.parse(localStorage.getItem("openiptv.personal") ?? "{}");
   expect(saved.progress).toEqual([]);
+  expect(saved.watched).toHaveLength(1);
+  expect(saved.watched[0]).toMatch(/:movie:100$/);
 });
 
 test("episode selection starts finite series playback", async () => {
