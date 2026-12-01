@@ -66,6 +66,7 @@ import { onTizen } from "./services/player";
 import { developmentRemoteAccess } from "./services/remoteServer";
 import { searchChannels } from "./services/search";
 import { read, write } from "./services/store";
+import { isProviderFavouriteGroupName } from "./services/vodAdapters";
 import {
   formatXtreamRating,
   type XtreamContentKind,
@@ -693,21 +694,42 @@ export default function App() {
         : [],
     [activePlaylist, favourites, libraryKind],
   );
+  const libraryProviderFavourites = useMemo(
+    () =>
+      libraryKind
+        ? library.categories[libraryKind].items.filter(
+            (item) =>
+              isProviderFavouriteGroupName(item.name) &&
+              (revealHidden || !savedHidden.has(item.key) || softHiddenSet.has(item.key)),
+          )
+        : [],
+    [library.categories, libraryKind, revealHidden, savedHidden, softHiddenSet],
+  );
+  const libraryProviderFavouriteCount = useMemo(
+    () =>
+      libraryProviderFavourites.reduce(
+        (sum, category) => sum + (library.categoryItems[category.key]?.items.length ?? category.count ?? 0),
+        0,
+      ),
+    [library.categoryItems, libraryProviderFavourites],
+  );
   const libraryCategories = useMemo(() => {
     if (!libraryKind) return [];
-    const provider = revealHidden
-      ? library.categories[libraryKind].items
-      : library.categories[libraryKind].items.filter(
-          (item) => !savedHidden.has(item.key) || softHiddenSet.has(item.key),
-        );
-    return libraryFavourites.length
+    const provider = (
+      revealHidden
+        ? library.categories[libraryKind].items
+        : library.categories[libraryKind].items.filter(
+            (item) => !savedHidden.has(item.key) || softHiddenSet.has(item.key),
+          )
+    ).filter((item) => !isProviderFavouriteGroupName(item.name));
+    return libraryFavourites.length || libraryProviderFavourites.length
       ? [
           {
             key: `${libraryKind}:favourites`,
             id: "favourites",
             kind: libraryKind,
             name: t("channel.favourites"),
-            count: libraryFavourites.length,
+            count: libraryFavourites.length + libraryProviderFavouriteCount,
           },
           ...provider,
         ]
@@ -715,6 +737,8 @@ export default function App() {
   }, [
     library.categories,
     libraryFavourites,
+    libraryProviderFavourites.length,
+    libraryProviderFavouriteCount,
     libraryKind,
     revealHidden,
     savedHidden,
@@ -760,47 +784,65 @@ export default function App() {
 
   const selectedLibraryCategory = libraryKind ? libraryCategories[category] : undefined;
   useEffect(() => {
-    if (
-      !libraryPanelActive ||
-      !selectedLibraryCategory ||
-      selectedLibraryCategory.id === "favourites"
-    )
+    if (!libraryPanelActive || !selectedLibraryCategory) return;
+    if (selectedLibraryCategory.id === "favourites") {
+      for (const favCat of libraryProviderFavourites) {
+        void library.loadCategory(favCat.key);
+      }
       return;
+    }
     void library.loadCategory(selectedLibraryCategory.key);
-  }, [libraryPanelActive, selectedLibraryCategory, library.loadCategory]);
+  }, [libraryPanelActive, selectedLibraryCategory, libraryProviderFavourites, library.loadCategory]);
 
-  const favouriteLibraryItems = useMemo(
-    () =>
-      libraryFavourites.map((favourite) =>
-        favourite.kind === "movie"
-          ? ({
-              key: favourite.itemKey,
-              streamId: favourite.providerId,
-              categoryKey: favourite.categoryKey,
-              name: favourite.name,
-              logo: favourite.logo,
-              extension: favourite.extension ?? "",
-              year: "",
-              rating: "",
-            } satisfies XtreamMovie)
-          : ({
-              key: favourite.itemKey,
-              seriesId: favourite.providerId,
-              categoryKey: favourite.categoryKey,
-              name: favourite.name,
-              logo: favourite.logo,
-              year: "",
-              rating: "",
-            } satisfies XtreamSeries),
-      ),
-    [libraryFavourites],
-  );
+  const favouriteLibraryItems = useMemo(() => {
+    const localItems: LibraryItem[] = libraryFavourites.map((favourite) =>
+      favourite.kind === "movie"
+        ? ({
+            key: favourite.itemKey,
+            streamId: favourite.providerId,
+            categoryKey: favourite.categoryKey,
+            name: favourite.name,
+            logo: favourite.logo,
+            extension: favourite.extension ?? "",
+            year: "",
+            rating: "",
+          } satisfies XtreamMovie)
+        : ({
+            key: favourite.itemKey,
+            seriesId: favourite.providerId,
+            categoryKey: favourite.categoryKey,
+            name: favourite.name,
+            logo: favourite.logo,
+            year: "",
+            rating: "",
+          } satisfies XtreamSeries),
+    );
+    if (!libraryProviderFavourites.length) return localItems;
+    const seen = new Set(localItems.map((item) => item.key));
+    const combined = [...localItems];
+    for (const favCat of libraryProviderFavourites) {
+      const catItems = library.categoryItems[favCat.key]?.items ?? [];
+      for (const item of catItems) {
+        if (!seen.has(item.key)) {
+          seen.add(item.key);
+          combined.push(item);
+        }
+      }
+    }
+    return combined;
+  }, [libraryFavourites, libraryProviderFavourites, library.categoryItems]);
   const selectedLibraryFrame = useMemo<LibraryList<LibraryItem>>(
     () =>
       selectedLibraryCategory
         ? selectedLibraryCategory.id === "favourites"
           ? {
-              state: favouriteLibraryItems.length ? "loaded" : "empty",
+              state: favouriteLibraryItems.length
+                ? "loaded"
+                : libraryProviderFavourites.some(
+                      (c) => (library.categoryItems[c.key]?.state ?? "loading") === "loading",
+                    )
+                  ? "loading"
+                  : "empty",
               items: favouriteLibraryItems,
             }
           : (library.categoryItems[selectedLibraryCategory.key] ?? {
@@ -813,6 +855,7 @@ export default function App() {
           },
     [
       favouriteLibraryItems,
+      libraryProviderFavourites,
       library.categories,
       library.categoryItems,
       libraryKind,
@@ -4282,7 +4325,7 @@ export default function App() {
     name: item.name === UNCATEGORISED ? t("channel.uncategorised") : item.name,
     count:
       item.id === "favourites"
-        ? libraryFavourites.length
+        ? Math.max(favouriteLibraryItems.length, item.count ?? 0)
         : (indexedLibraryCounts.get(item.key) ??
           library.categoryItems[item.key]?.items.length ??
           item.count ??

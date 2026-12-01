@@ -5968,6 +5968,15 @@ html[dir="rtl"].no-flex-gap .up-next-prompt > * + * { margin-left: 0; margin-rig
   border: 2px solid transparent;
   cursor: pointer;
   text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.vod-tab .icon {
+  width: 20px;
+  height: 20px;
+  margin-inline-end: 8px;
+  flex-shrink: 0;
 }
 
 .vod-tab.active {
@@ -6020,6 +6029,30 @@ html[dir="rtl"].no-flex-gap .up-next-prompt > * + * { margin-left: 0; margin-rig
   font-weight: 700;
 }
 
+.vod-cat-main {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+}
+.vod-cat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline-end: 10px;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.vod-cat-icon .icon {
+  width: 20px;
+  height: 20px;
+}
+.vod-cat.focused .vod-cat-icon {
+  color: var(--on-focus);
+}
+html[data-theme="reely"] .vod-cat:hover .vod-cat-icon {
+  color: var(--hover-text);
+}
 .vod-cat-name {
   overflow: hidden;
   text-overflow: ellipsis;

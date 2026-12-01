@@ -256,4 +256,83 @@ describe("Fullscreen VOD Poster Grid & Category Navigation (VodView)", () => {
     fireEvent.click(tabs[tabs.length - 1]!);
     expect(onResumePlayback).toHaveBeenCalledTimes(1);
   });
+
+  it("renders icons on top bar buttons and Favourites/Resume groups, and merges local + provider favourites (TICKET-2603)", async () => {
+    const { usePersonal } = await import("../src/stores/personal");
+    const { CatalogIndex } = await import("../src/services/catalogIndex");
+    const { isProviderFavouriteGroupName } = await import("../src/services/vodAdapters");
+
+    expect(isProviderFavouriteGroupName("Favorites")).toBe(true);
+    expect(isProviderFavouriteGroupName("★ Favourite")).toBe(true);
+    expect(isProviderFavouriteGroupName("Favoriter")).toBe(true);
+    expect(isProviderFavouriteGroupName("Mina favoritfilmer")).toBe(true);
+    expect(isProviderFavouriteGroupName("Action")).toBe(false);
+
+    const index = new CatalogIndex("pl-1", "movie", [
+      { id: "fav-en", name: "Favorites", count: 2 },
+      { id: "fav-sv", name: "Mina Favoriter", count: 1 },
+      { id: "action", name: "Action", count: 1 },
+    ]);
+    index.add([
+      { ...MOCK_MOVIES[0], categoryId: "fav-en", group: "Favorites" },
+      { ...MOCK_MOVIES[1], categoryId: "fav-en", group: "Favorites" },
+      { ...MOCK_MOVIES[2], categoryId: "fav-sv", group: "Mina Favoriter" },
+      { ...MOCK_MOVIES[3], categoryId: "action", group: "Action" },
+    ]);
+    await index.finish(new AbortController().signal);
+
+    usePersonal.setState({
+      favourites: [
+        {
+          itemKey: "xtream:pl-1:movie:1", // Same as MOCK_MOVIES[0] -> deduplicated
+          playlistId: "pl-1",
+          kind: "movie",
+          providerId: "1",
+          categoryKey: "movie:fav-en",
+          name: "Avatar",
+          logo: "",
+        },
+        {
+          itemKey: "xtream:pl-1:movie:4", // MOCK_MOVIES[3] from Action -> added to combined
+          playlistId: "pl-1",
+          kind: "movie",
+          providerId: "4",
+          categoryKey: "movie:action",
+          name: "Dune",
+          logo: "",
+        },
+      ],
+    });
+    useLibrary.setState({
+      catalogs: { movie: index },
+      vodGroups: index.groups,
+    });
+
+    render(
+      <VodView
+        initialKind="movie"
+        onPlayMovie={() => {}}
+        onOpenSeries={() => {}}
+        onBack={() => {}}
+        onResumePlayback={() => {}}
+      />,
+    );
+
+    // Top bar icons present on all 6 buttons
+    const tabs = [...document.querySelectorAll(".vod-tab")];
+    expect(tabs.every((tab) => tab.querySelector("svg.icon"))).toBe(true);
+
+    // Left menu icons for Favourites and Resume, and provider favourite groups are suppressed
+    const cats = [...document.querySelectorAll(".vod-cat")];
+    const catNames = cats.map((el) => el.querySelector(".vod-cat-name")?.textContent);
+    expect(catNames).toEqual(["All Movies", "Favourites", "Resume", "Action"]);
+    expect(cats[1]?.querySelector(".vod-cat-icon .icon-star")).toBeTruthy();
+    expect(cats[2]?.querySelector(".vod-cat-icon .icon-resume")).toBeTruthy();
+    expect(cats[1]?.querySelector(".vod-cat-count")?.textContent).toBe("4");
+
+    // Clicking Favourites displays all 4 deduplicated movies
+    fireEvent.click(cats[1]!);
+    const titles = [...document.querySelectorAll(".vod-tile .vod-name")].map((el) => el.textContent);
+    expect(titles.sort()).toEqual(["Avatar", "Batman Begins", "Casablanca", "Dune"]);
+  });
 });
