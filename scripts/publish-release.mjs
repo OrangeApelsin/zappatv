@@ -56,8 +56,7 @@ ${releaseNotes}
 
 ---
 **Installation Note**: Packages are unsigned for **Apps2Samsung** automatic signing.
-- **Priority Targets**: Tizen 5.0 and 5.5
-- **Experimental Targets**: Tizen 3.0 and 4.0
+- **Supported Targets**: Tizen 5.0 and 5.5
 `;
 
 console.log(`Starting publication for Zappa TV v${version} on ${serverUrl}/${repository}...`);

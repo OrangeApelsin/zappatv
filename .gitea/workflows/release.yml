@@ -69,7 +69,9 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
-      - name: Package all Tizen WGT candidates in Gitea Actions
+      - name: Package Tizen WGT candidates in Gitea Actions
+        env:
+          TIZEN_TARGETS: 5.0,5.5
         run: |
           export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
           npm run package:all
@@ -130,7 +132,9 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
-      - name: Package all Tizen WGT candidates in Gitea Actions
+      - name: Package Tizen WGT candidates in Gitea Actions
+        env:
+          TIZEN_TARGETS: 5.0,5.5
         run: |
           export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
           npm run package:all
