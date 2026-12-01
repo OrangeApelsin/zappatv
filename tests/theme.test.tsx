@@ -75,5 +75,6 @@ describe("Theme-Driven Colorful Icons (TICKET-2610)", () => {
     expect(tokensCss.match(/--icon-gold:/g)?.length).toBeGreaterThanOrEqual(3);
     expect(appCss).toContain(".vod-cat-icon-star");
     expect(appCss).toContain(".vod-cat-icon-resume");
+    expect(appCss).toMatch(/\.vod-tab\s+\.icon\s*\{[^}]*margin-right:\s*10px;/);
   });
 });
