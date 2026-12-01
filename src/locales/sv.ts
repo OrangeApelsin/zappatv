@@ -39,6 +39,8 @@ export default {
   "library.toggleFavourite": "Markera favorit",
   "library.addFavourite": "Lägg till favorit",
   "library.removeFavourite": "Ta bort favorit",
+  "library.confirmAddFavourite": ({ title }) => `Lägg till "${title}" i favoriter?`,
+  "library.confirmRemoveFavourite": ({ title }) => `Ta bort "${title}" från favoriter?`,
   "library.overview": "Handling",
   "library.cast": "Skådespelare",
   "library.director": "Regissör",

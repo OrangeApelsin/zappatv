@@ -6,7 +6,7 @@ import { useLibrary } from "../src/stores/library";
 import { useSettings } from "../src/stores/settings";
 import { useVodBrowse } from "../src/stores/vodBrowse";
 import type { ShapedVodItem } from "../workers/vodWorker";
-import { press } from "./support/app";
+import { press, pressDown, release, settle } from "./support/app";
 
 const MOCK_MOVIES: ShapedVodItem[] = [
   {
@@ -334,5 +334,88 @@ describe("Fullscreen VOD Poster Grid & Category Navigation (VodView)", () => {
     fireEvent.click(cats[1]!);
     const titles = [...document.querySelectorAll(".vod-tile .vod-name")].map((el) => el.textContent);
     expect(titles.sort()).toEqual(["Avatar", "Batman Begins", "Casablanca", "Dune"]);
+  });
+
+  it("removes top-right favourite hint and opens confirmation dialog on poster long-press OK without opening details (TICKET-2613)", async () => {
+    vi.useFakeTimers();
+    const { usePersonal } = await import("../src/stores/personal");
+    usePersonal.setState({ favourites: [] });
+    const onPlayMovie = vi.fn();
+    const onOpenSeries = vi.fn();
+
+    render(
+      <VodView
+        initialKind="movie"
+        onPlayMovie={onPlayMovie}
+        onOpenSeries={onOpenSeries}
+        onBack={() => {}}
+      />,
+    );
+
+    expect(document.querySelector(".vod-favourite-hint")).toBeNull();
+
+    // Long-press OK on focused movie poster -> opens Confirm dialog, does NOT call onPlayMovie
+    pressDown(KEY.ENTER);
+    await settle(500);
+    release(KEY.ENTER);
+
+    expect(onPlayMovie).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("Avatar");
+
+    // Cancel via BACK leaves favourites unchanged
+    press(KEY.BACK);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(usePersonal.getState().favourites).toHaveLength(0);
+
+    // Long-press OK again and confirm -> adds to favourites
+    pressDown(KEY.ENTER);
+    await settle(500);
+    release(KEY.ENTER);
+    fireEvent.click(screen.getByRole("button", { name: "Add favourite" }));
+    expect(usePersonal.getState().favourites).toHaveLength(1);
+
+    // Works identically for series posters
+    cleanup();
+    const seriesItems: ShapedVodItem[] = [
+      {
+        kind: "series",
+        name: "Severance",
+        skey: "severance",
+        key: "xtream:pl-1:series:55",
+        seriesId: "55",
+        logo: "",
+        group: "Drama",
+        num: 1,
+      },
+    ];
+    useLibrary.setState({
+      seriesItems,
+      seriesGroups: [{ id: "Drama", name: "Drama", count: 1 }],
+      catalogProgress: {
+        ...useLibrary.getState().catalogProgress,
+        series: {
+          ...useLibrary.getState().catalogProgress.series,
+          state: "loaded",
+          phase: "ready",
+        },
+      },
+    });
+    render(
+      <VodView
+        initialKind="series"
+        onPlayMovie={onPlayMovie}
+        onOpenSeries={onOpenSeries}
+        onBack={() => {}}
+      />,
+    );
+    pressDown(KEY.ENTER);
+    await settle(500);
+    release(KEY.ENTER);
+    expect(onOpenSeries).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog").textContent).toContain("Severance");
+    fireEvent.click(screen.getByRole("button", { name: "Add favourite" }));
+    expect(usePersonal.getState().favourites.some((f) => f.kind === "series")).toBe(true);
+    vi.useRealTimers();
   });
 });

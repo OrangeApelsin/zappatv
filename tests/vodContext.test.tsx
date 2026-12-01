@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { KEY } from "../src/hooks/useRemote";
 import {
+  hold,
   mountApp,
   muteChanges,
   playCalls,
@@ -414,23 +415,25 @@ test("crossing toolbar kinds keeps Movies active; explicit switching hides and d
   expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("");
 });
 
-test("the grid favourite hint stays concise without repeating the focused title (TICKET-2168)", async () => {
+test("top-right favourite hint is removed and long-press OK opens confirmation dialog (TICKET-2613)", async () => {
   await mount();
   await content("Movies");
   await row("Film B");
   press(KEY.BACK);
   await settle(100);
-  const hint = document.querySelector(".vod-favourite-hint");
-  expect(hint?.textContent).toContain("Add favourite");
-  expect(hint?.textContent).not.toContain("Film B");
-  expect(hint?.querySelector("button, [tabindex]")).toBeNull();
-  expect(hint?.querySelector(".remote-color-green")?.getAttribute("aria-label")).toBe(
-    "Green button",
-  );
-  press(KEY.GREEN);
+  expect(document.querySelector(".vod-favourite-hint")).toBeNull();
+  await hold(KEY.ENTER, 500);
+  await settle(50);
+  const dialog = screen.getByRole("dialog");
+  expect(dialog.textContent).toContain("Film B");
+  fireEvent.click(screen.getByRole("button", { name: "Add favourite" }));
   await settle(100);
-  expect(hint?.textContent).toContain("Remove favourite");
-  expect(hint?.textContent).not.toContain("Film B");
+  expect(document.querySelector(".vod-tile.focused .vod-favourite")).toBeTruthy();
+  await hold(KEY.ENTER, 500);
+  await settle(50);
+  expect(screen.getByRole("dialog").textContent).toContain("Remove");
+  press(KEY.BACK);
+  await settle(50);
 });
 
 test("an alphabet jump restores name order after an explicit alternative sort", async () => {

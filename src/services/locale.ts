@@ -48,6 +48,8 @@ const ENGLISH = {
   "library.toggleFavourite": "Toggle favourite",
   "library.addFavourite": "Add favourite",
   "library.removeFavourite": "Remove favourite",
+  "library.confirmAddFavourite": ({ title }) => `Add "${title}" to favourites?`,
+  "library.confirmRemoveFavourite": ({ title }) => `Remove "${title}" from favourites?`,
   "library.overview": "Overview",
   "library.cast": "Cast",
   "library.director": "Director",
