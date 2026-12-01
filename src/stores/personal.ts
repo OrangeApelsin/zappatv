@@ -35,9 +35,11 @@ export interface SavedPersonal {
   favourites: FavouriteSnapshot[];
   lastPlayed: LastPlayed | null;
   progress: PlaybackProgress[];
+  watched?: string[];
 }
 
 interface PersonalState extends SavedPersonal {
+  watched: string[];
   migrateVodPersonal: (playlists: Playlist[]) => void;
   preserveSourcePersonal: (playlist: Playlist) => void;
   rekeySourcePersonal: (previous: Playlist, next: Playlist) => void;
@@ -45,6 +47,8 @@ interface PersonalState extends SavedPersonal {
   toggleFavourite: (snapshot: FavouriteSnapshot) => void;
   rememberLast: (last: LastPlayed) => void;
   progressFor: (itemKey: string) => PlaybackProgress | undefined;
+  isWatched: (itemKey: string) => boolean;
+  markWatched: (itemKey: string) => void;
   rememberProgress: (
     itemKey: string,
     seconds: number,
@@ -68,7 +72,27 @@ let schemaVersion = readJSON<{ schemaVersion?: number } | null>(KEY, null)?.sche
 const LEGACY_FAVOURITES_KEY = "openiptv.favourites";
 const LEGACY_LAST_KEY = "openiptv.last";
 const MAX_PROGRESS = 100;
+const MAX_WATCHED = 500;
 const PROGRESS_STEP = 15;
+export const RESUME_MIN_SECONDS = 180;
+export const WATCHED_RATIO = 0.9;
+
+export function isResumableProgress(
+  progress: Pick<PlaybackProgress, "seconds" | "duration"> | undefined,
+): boolean {
+  if (!progress || !Number.isFinite(progress.seconds) || progress.seconds <= RESUME_MIN_SECONDS) {
+    return false;
+  }
+  if (
+    typeof progress.duration === "number" &&
+    Number.isFinite(progress.duration) &&
+    progress.duration > 0 &&
+    progress.seconds >= progress.duration * WATCHED_RATIO
+  ) {
+    return false;
+  }
+  return true;
+}
 
 const favouriteKinds = new Set(["live", "movie", "series"]);
 const contentKinds = new Set(["live", "movie", "series", "episode", "catchup"]);
@@ -139,9 +163,9 @@ function progressFrom(value: unknown): PlaybackProgress | null {
   };
 }
 
-function load(): SavedPersonal {
+function load(): SavedPersonal & { watched: string[] } {
   const saved = readJSON<unknown>(KEY, {});
-  if (!isRecord(saved)) return { favourites: [], lastPlayed: null, progress: [] };
+  if (!isRecord(saved)) return { favourites: [], lastPlayed: null, progress: [], watched: [] };
   const favourites = Array.isArray(saved.favourites)
     ? saved.favourites.reduce<FavouriteSnapshot[]>((items, value) => {
         const favourite = favouriteFrom(value);
@@ -151,10 +175,20 @@ function load(): SavedPersonal {
         return items;
       }, [])
     : [];
+  const watchedSet = new Set<string>();
+  const watched = Array.isArray(saved.watched)
+    ? saved.watched.reduce<string[]>((items, value) => {
+        if (typeof value === "string" && value && !watchedSet.has(value)) {
+          watchedSet.add(value);
+          items.push(value);
+        }
+        return items;
+      }, [])
+    : [];
   const progress = Array.isArray(saved.progress)
     ? saved.progress.reduce<PlaybackProgress[]>((items, value) => {
         const entry = progressFrom(value);
-        if (entry) items.push(entry);
+        if (entry && isResumableProgress(entry) && !watchedSet.has(entry.itemKey)) items.push(entry);
         return items;
       }, [])
     : [];
@@ -162,6 +196,7 @@ function load(): SavedPersonal {
     favourites,
     lastPlayed: lastFrom(saved.lastPlayed),
     progress: progress.slice(-MAX_PROGRESS),
+    watched: watched.slice(-MAX_WATCHED),
   };
 }
 
@@ -172,7 +207,7 @@ function legacyFavourites(): string[] {
     : [];
 }
 
-function persist(state: Pick<PersonalState, "favourites" | "lastPlayed" | "progress">) {
+function persist(state: Pick<PersonalState, "favourites" | "lastPlayed" | "progress" | "watched">) {
   write(
     KEY,
     JSON.stringify({
@@ -180,6 +215,7 @@ function persist(state: Pick<PersonalState, "favourites" | "lastPlayed" | "progr
       favourites: state.favourites,
       lastPlayed: state.lastPlayed,
       progress: state.progress,
+      watched: state.watched,
     }),
   );
 }
@@ -241,6 +277,7 @@ export const usePersonal = create<PersonalState>((set, get) => ({
     set({
       favourites: get().favourites.map((item) => ({ ...item, itemKey: key(item.itemKey) })),
       progress: get().progress.map((item) => ({ ...item, itemKey: key(item.itemKey) })),
+      watched: get().watched.map((itemKey) => key(itemKey)),
       lastPlayed: get().lastPlayed
         ? { ...get().lastPlayed!, itemKey: key(get().lastPlayed!.itemKey) }
         : null,
@@ -278,10 +315,41 @@ export const usePersonal = create<PersonalState>((set, get) => ({
     return get().progress.find((entry) => entry.itemKey === itemKey);
   },
 
+  isWatched(itemKey) {
+    return get().watched.includes(itemKey);
+  },
+
+  markWatched(itemKey) {
+    if (!itemKey) return;
+    const prevWatched = get().watched;
+    const prevProgress = get().progress;
+    const hasProgress = prevProgress.some((entry) => entry.itemKey === itemKey);
+    const alreadyWatched = prevWatched.includes(itemKey);
+    if (alreadyWatched && !hasProgress) return;
+    const nextWatched = alreadyWatched
+      ? prevWatched
+      : [...prevWatched, itemKey].slice(-MAX_WATCHED);
+    const nextProgress = hasProgress
+      ? prevProgress.filter((entry) => entry.itemKey !== itemKey)
+      : prevProgress;
+    set({ watched: nextWatched, progress: nextProgress });
+    persist(get());
+  },
+
   rememberProgress(itemKey, seconds, duration, lifecycleBoundary = false) {
     if (!Number.isFinite(seconds) || seconds < 0) return;
+    if (
+      typeof duration === "number" &&
+      Number.isFinite(duration) &&
+      duration > 0 &&
+      seconds >= duration * WATCHED_RATIO
+    ) {
+      get().markWatched(itemKey);
+      return;
+    }
+    if (seconds <= RESUME_MIN_SECONDS) return;
     const current = get().progressFor(itemKey);
-    if (!lifecycleBoundary && seconds - (current?.seconds ?? 0) < PROGRESS_STEP) return;
+    if (!lifecycleBoundary && current && seconds - current.seconds < PROGRESS_STEP) return;
     const entry = {
       itemKey,
       seconds,
@@ -290,15 +358,13 @@ export const usePersonal = create<PersonalState>((set, get) => ({
     const next = [...get().progress.filter((item) => item.itemKey !== itemKey), entry].slice(
       -MAX_PROGRESS,
     );
-    set({ progress: next });
+    const nextWatched = get().watched.filter((key) => key !== itemKey);
+    set({ progress: next, watched: nextWatched });
     persist(get());
   },
 
   completeProgress(itemKey) {
-    const next = get().progress.filter((entry) => entry.itemKey !== itemKey);
-    if (next.length === get().progress.length) return;
-    set({ progress: next });
-    persist(get());
+    get().markWatched(itemKey);
   },
 
   clearPlaylistPersonal(playlistId) {
@@ -307,6 +373,7 @@ export const usePersonal = create<PersonalState>((set, get) => ({
       favourites: get().favourites.filter((item) => item.playlistId !== playlistId),
       lastPlayed: get().lastPlayed?.playlistId === playlistId ? null : get().lastPlayed,
       progress: get().progress.filter((entry) => !entry.itemKey.startsWith(prefix)),
+      watched: get().watched.filter((entry) => !entry.startsWith(prefix)),
     };
     set(next);
     persist(next);
@@ -379,6 +446,6 @@ export const usePersonal = create<PersonalState>((set, get) => ({
     for (const key of keys()) if (key.startsWith(`${PERSONAL_RECOVERY_KEY}:`)) remove(key);
     remove(LEGACY_FAVOURITES_KEY);
     remove(LEGACY_LAST_KEY);
-    set({ favourites: [], lastPlayed: null, progress: [], unresolvedLast: false });
+    set({ favourites: [], lastPlayed: null, progress: [], watched: [], unresolvedLast: false });
   },
 }));

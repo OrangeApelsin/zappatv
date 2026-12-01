@@ -13,7 +13,7 @@ import {
   VOD_ROW_HEIGHT,
 } from "../services/vodMetrics";
 import { useLibrary } from "../stores/library";
-import { usePersonal } from "../stores/personal";
+import { isResumableProgress, usePersonal } from "../stores/personal";
 import { isCategoryLocked, useSettings } from "../stores/settings";
 import { useParentalSession } from "../stores/parental";
 import { useVodBrowse, useVodField } from "../stores/vodBrowse";
@@ -149,6 +149,8 @@ export const VodView: React.FC<VodViewProps> = ({
   const savedScroll = useVodBrowse((state) => state[kind].scrollTop);
   const favourites = usePersonal((state) => state.favourites);
   const progress = usePersonal((state) => state.progress);
+  const watched = usePersonal((state) => state.watched);
+  const watchedKeys = useMemo(() => new Set(watched), [watched]);
   const seriesDetails = useLibrary((state) => state.seriesDetails);
   const sourceKey = useLibrary((state) => state.sourceKey);
   const frame = useLibrary((state) => state.searchItems[kind]);
@@ -190,7 +192,7 @@ export const VodView: React.FC<VodViewProps> = ({
 
   const resumeKeys = useMemo(() => {
     const activeProgress = progress.filter(
-      (p) => p.seconds > 0 && (!p.duration || p.seconds < p.duration * 0.95),
+      (p) => !watchedKeys.has(p.itemKey) && isResumableProgress(p),
     );
     if (!activeProgress.length) return new Set<string>();
 
@@ -229,7 +231,7 @@ export const VodView: React.FC<VodViewProps> = ({
       }
     }
     return set;
-  }, [progress, catalogs, kind, rawItems, seriesDetails]);
+  }, [progress, watchedKeys, catalogs, kind, rawItems, seriesDetails]);
 
   const owner = catalogs[kind];
 
@@ -1063,6 +1065,15 @@ export const VodView: React.FC<VodViewProps> = ({
                         aria-label={t("channel.favourites")}
                       >
                         ★
+                      </span>
+                    )}
+                    {watchedKeys.has(item.key) && (
+                      <span
+                        role="img"
+                        className="vod-watched"
+                        aria-label={t("library.watched")}
+                      >
+                        ✓
                       </span>
                     )}
                     {item.rating && <div className="vod-poster-rating">★ {item.rating}</div>}

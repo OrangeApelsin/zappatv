@@ -918,6 +918,11 @@ html.tizen .app {
   width: 14px;
   height: 14px;
 }
+.media-badge.watched {
+  background: var(--focus-tint);
+  color: var(--focus);
+  font-weight: 700;
+}
 .media-plot {
   display: -webkit-box;
   margin: 0 0 var(--s2);
@@ -5206,7 +5211,7 @@ html[dir="rtl"] .pb-pill-badge {
 }
 .no-flex-gap #upNextCard > * + *,
 .no-flex-gap .up-next-prompt > * + * {
-  margin-left: 10px;
+  margin-left: 14px;
 }
 
 /* The switch runs row-reverse, so the space between its two halves is to the right of the
@@ -5645,7 +5650,7 @@ html[dir="rtl"].no-flex-gap .pin-setup-row > * + * { margin-left: 0; margin-righ
 html[dir="rtl"].no-flex-gap .pin-slots > * + * { margin-left: 0; margin-right: 20px; }
 html[dir="rtl"].no-flex-gap .pin-keypad-row > * + * { margin-left: 0; margin-right: 20px; }
 html[dir="rtl"].no-flex-gap #upNextCard > * + *,
-html[dir="rtl"].no-flex-gap .up-next-prompt > * + * { margin-left: 0; margin-right: 10px; }
+html[dir="rtl"].no-flex-gap .up-next-prompt > * + * { margin-left: 0; margin-right: 14px; }
 
 /* =================================================== AssisTV Home Tile Grid ==== */
 .home-view {
@@ -6293,6 +6298,18 @@ html[dir="rtl"] .vod-load-stage { text-align: left; }
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.8);
   color: #ffb44c;
+}
+
+.vod-watched {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.85);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-success, #5eead4);
 }
 
 .vod-poster-rating {
@@ -7175,16 +7192,16 @@ html[dir="rtl"] .home-now-meta > * + * { margin-left: 0; margin-right: 14px; }
   position: fixed;
   bottom: 64px;
   right: 72px;
-  width: 300px;
-  padding: 12px;
+  width: 440px;
+  padding: 14px;
   background-color: var(--over-video, rgba(10, 12, 15, 0.90));
   border: 1px solid var(--line, rgba(76, 141, 255, 0.16));
-  border-radius: 14px;
+  border-radius: 16px;
   box-shadow: var(--lift, 0 24px 60px rgba(0, 0, 0, 0.6));
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
   z-index: 9999;
   transform: translate3d(0, 0, 0);
   box-sizing: border-box;
@@ -7208,10 +7225,10 @@ html[dir="rtl"] #upNextCard.up-next-prompt {
 }
 
 #upNextCard #playNowBtn {
-  width: 96px;
-  height: 54px;
-  min-width: 96px;
-  border-radius: 8px;
+  width: 192px;
+  height: 108px;
+  min-width: 192px;
+  border-radius: 10px;
   overflow: hidden;
   position: relative;
   cursor: pointer;

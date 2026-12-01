@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { UpNextPrompt } from "../src/components/UpNextPrompt";
@@ -5,6 +6,7 @@ import { getUpNextSeconds, UP_NEXT_DURATIONS } from "../src/stores/settings";
 import { KEY } from "../src/hooks/useRemote";
 import {
   mountApp,
+  playCalls,
   played,
   press,
   setPlaybackTime,
@@ -211,23 +213,23 @@ async function startSeriesEpisode() {
   await settle(100);
 }
 
-test("countdown prompt triggers at setting + 1s (11s for 10s default), counts down configured setting, remote keys isolate OSD, Return cancels without exiting", async () => {
+test("countdown prompt triggers at setting + 5s (15s for 10s default), counts down configured setting, remote keys isolate OSD, Return cancels without exiting", async () => {
   await startSeriesEpisode();
 
   expect(played[0]).toBe("http://provider.example/series/viewer/secret/201.mp4");
   expect(screen.queryByTestId("up-next-prompt")).toBeNull();
 
-  // Position at 88s remaining (12s remaining of 100s) -> should NOT trigger yet because threshold is 11s (10 + 1)
+  // Position at 84s (16s remaining of 100s) -> should NOT trigger yet because threshold is 15s (10 + 5)
   act(() => {
-    setPlaybackTime(88, 100);
+    setPlaybackTime(84, 100);
   });
   await settle(50);
   expect(screen.queryByTestId("up-next-prompt")).toBeNull();
 
-  // Position at 89s (11s remaining of 100s) -> triggers countdown prompt at 11s (setting + 1s)!
-  // Counter starts counting down from configured setting (10s), leaving 1s remaining when reaching zero.
+  // Position at 85s (15s remaining of 100s) -> triggers countdown prompt at 15s (setting + 5s)!
+  // Counter starts counting down from configured setting (10s), leaving 5s remaining when reaching zero.
   act(() => {
-    setPlaybackTime(89, 100);
+    setPlaybackTime(85, 100);
   });
   await settle(1100);
   const prompt = screen.getByTestId("up-next-prompt");
@@ -258,9 +260,9 @@ test("countdown reaches zero or Enter pressed automatically plays next episode",
 
   expect(played.length).toBe(1);
 
-  // Position at 98s (2s remaining of 100s episode -> 1s countdown left until 1s episode remaining)
+  // Position at 94s (6s remaining of 100s episode -> 1s countdown left until 5s episode remaining)
   act(() => {
-    setPlaybackTime(98, 100);
+    setPlaybackTime(94, 100);
   });
   await settle(1100);
   expect(screen.getByTestId("up-next-prompt")).toBeDefined();
@@ -275,20 +277,20 @@ test("countdown reaches zero or Enter pressed automatically plays next episode",
   expect(screen.queryByTestId("up-next-prompt")).toBeNull();
 });
 
-test("countdown reaches zero automatically plays next episode without user interaction leaving 1s of current episode", async () => {
+test("countdown reaches zero automatically plays next episode without user interaction leaving 5s of current episode", async () => {
   await startSeriesEpisode();
 
   expect(played.length).toBe(1);
 
-  // Position at 98s (2s remaining of episode -> counter shows 1s)
+  // Position at 94s (6s remaining of episode -> counter shows 1s)
   act(() => {
-    setPlaybackTime(98, 100);
+    setPlaybackTime(94, 100);
   });
   await settle(1100);
   expect(screen.getByTestId("up-next-prompt")).toBeDefined();
   expect(within(screen.getByTestId("up-next-prompt")).getByText(/1s/)).toBeDefined();
 
-  // Advance timer by 1s so countdown reaches 0 -> triggers auto-play with 1s of current episode remaining
+  // Advance timer by 1s so countdown reaches 0 -> triggers auto-play with 5s of current episode remaining
   await settle(1100);
 
   expect(played.length).toBe(2);
@@ -296,14 +298,14 @@ test("countdown reaches zero automatically plays next episode without user inter
   expect(screen.queryByTestId("up-next-prompt")).toBeNull();
 });
 
-test("near-end threshold with <= 1s remaining automatically initiates next episode immediately", async () => {
+test("near-end threshold with <= 5s remaining automatically initiates next episode immediately", async () => {
   await startSeriesEpisode();
 
   expect(played.length).toBe(1);
 
-  // Position at 99s (1s remaining of 100s episode -> 0s countdown)
+  // Position at 95s (5s remaining of 100s episode -> 0s countdown)
   act(() => {
-    setPlaybackTime(99, 100);
+    setPlaybackTime(95, 100);
   });
   await settle(1100);
 
@@ -311,6 +313,56 @@ test("near-end threshold with <= 1s remaining automatically initiates next episo
   expect(played.length).toBe(2);
   expect(played[1]).toBe("http://provider.example/series/viewer/secret/202.mp4");
   expect(screen.queryByTestId("up-next-prompt")).toBeNull();
+});
+
+test("30s countdown triggers at 35s left, marks current episode seen, and starts next episode from 0 regardless of resume point (TICKET-2606 & TICKET-2607)", async () => {
+  await startSeriesEpisode();
+  const { useSettings } = await import("../src/stores/settings");
+  const { usePersonal } = await import("../src/stores/personal");
+  const { useLibrary } = await import("../src/stores/library");
+
+  const eps = Object.values(useLibrary.getState().seriesDetails)[0]?.value?.episodes ?? [];
+  expect(eps).toHaveLength(2);
+  act(() => {
+    useSettings.getState().set("upNextCountdown", "30s");
+    // Give Episode 2 a pre-existing >3m resume point
+    usePersonal.getState().rememberProgress(eps[1].key, 300, 1000, true);
+  });
+
+  // 36s remaining of 1000s -> not yet triggered
+  act(() => {
+    setPlaybackTime(964, 1000);
+  });
+  await settle(1100);
+  expect(screen.queryByTestId("up-next-prompt")).toBeNull();
+
+  // 35s remaining of 1000s -> triggers 30s countdown
+  act(() => {
+    setPlaybackTime(965, 1000);
+  });
+  await settle(1100);
+  const prompt = screen.getByTestId("up-next-prompt");
+  expect(within(prompt).getByText(/30s/)).toBeDefined();
+
+  // Advance 30s (one second per React countdown tick) -> auto-switches at 5s remaining
+  for (let tick = 0; tick < 30; tick += 1) {
+    await settle(1000);
+  }
+  await settle(100);
+  expect(played).toHaveLength(2);
+  expect(played[1]).toBe("http://provider.example/series/viewer/secret/202.mp4");
+
+  // Current episode (Episode 1) is marked as seen
+  expect(usePersonal.getState().isWatched(eps[0].key)).toBe(true);
+  // Next episode (Episode 2) started from beginning (resumeAt === undefined) despite stored resume point
+  const lastCall = playCalls.at(-1);
+  expect(lastCall?.[3]).toBeUndefined();
+});
+
+test("UpNextPrompt doubled poster CSS dimensions (192x108)", () => {
+  const css = readFileSync("src/styles/app.css", "utf8");
+  expect(css).toContain("width: 192px;");
+  expect(css).toContain("height: 108px;");
 });
 
 test("cross-season next episode resolution", async () => {
@@ -382,9 +434,9 @@ test("cross-season next episode resolution", async () => {
 
   expect(played[0]).toBe("http://provider.example/series/viewer/secret/101.mp4");
 
-  // Near end of S1 Finale -> up next prompt shows S2 Premiere
+  // 10s left of 100s -> up next prompt shows S2 Premiere with 5s countdown
   act(() => {
-    setPlaybackTime(95, 100);
+    setPlaybackTime(90, 100);
   });
   await settle(1100);
 

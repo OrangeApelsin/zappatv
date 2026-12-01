@@ -8,7 +8,7 @@ import { useLocale } from "../hooks/useLocale";
 import { KEY, useRemote } from "../hooks/useRemote";
 import type { XtreamEpisode } from "../services/xtream";
 import { useLibrary } from "../stores/library";
-import { usePersonal } from "../stores/personal";
+import { isResumableProgress, usePersonal } from "../stores/personal";
 import { useEpisodeField } from "../stores/vodBrowse";
 import { BrowseStatus } from "./BrowseStatus";
 import { EpisodeProgress } from "./EpisodeProgress";
@@ -119,8 +119,12 @@ export const SeriesView: FC<SeriesViewProps> = ({
     cursor.current = at?.season === season ? at.index : 0;
   };
   const activateEpisode = (ep: XtreamEpisode) => {
-    const progress = usePersonal.getState().progress.find((p) => p.itemKey === ep.key);
-    if (progress && progress.seconds > 0) {
+    const personal = usePersonal.getState();
+    const progress = personal.progress.find((p) => p.itemKey === ep.key);
+    const effective = progress
+      ? { seconds: progress.seconds, duration: progress.duration ?? ep.durationSeconds }
+      : undefined;
+    if (!personal.isWatched(ep.key) && progress && isResumableProgress(effective)) {
       setPromptEpisode({ episode: ep, resumeSeconds: progress.seconds });
       setPromptAction(0);
     } else {

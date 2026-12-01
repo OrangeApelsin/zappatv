@@ -1,4 +1,4 @@
-import { usePersonal } from "../stores/personal";
+import { isResumableProgress, usePersonal } from "../stores/personal";
 import { memo, type ReactNode } from "react";
 import { useLocale } from "../hooks/useLocale";
 import {
@@ -27,6 +27,7 @@ export function MediaHero({
   actions?: ReactNode;
 }) {
   const { t } = useLocale();
+  const isWatched = usePersonal((s) => s.watched.includes(detail.key));
   const duration = "durationSeconds" in detail ? detail.durationSeconds : undefined;
   const rating = formatXtreamRating(detail.rating);
   const videoCodec = "videoCodec" in detail ? detail.videoCodec : undefined;
@@ -72,6 +73,7 @@ export function MediaHero({
           )}
           {videoResolution && <span className="media-badge">{videoResolution}</span>}
           {detail.tmdbId && <span className="media-badge">TMDB {detail.tmdbId}</span>}
+          {isWatched && <span className="media-badge watched">✓ {t("library.watched")}</span>}
         </div>
         {actions}
         {compact ? (
@@ -181,9 +183,12 @@ export const MediaDetails = memo(function MediaDetails({
   actionCaption?: string;
 }) {
   const { t } = useLocale();
-  const storedResume = usePersonal(
-    (s) => s.progress.find((entry) => entry.itemKey === detail?.key)?.seconds,
+  const storedEntry = usePersonal((s) =>
+    s.progress.find((entry) => entry.itemKey === detail?.key),
   );
+  const isWatched = usePersonal((s) => (detail ? s.watched.includes(detail.key) : false));
+  const storedResume =
+    !isWatched && isResumableProgress(storedEntry) ? storedEntry?.seconds : undefined;
   const currentResume = storedResume ?? resumeAt;
   const playAction = detail ? (
     currentResume ? (

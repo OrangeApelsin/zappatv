@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { usePersonal } from "../stores/personal";
+import { isResumableProgress, usePersonal } from "../stores/personal";
 import { useLocale } from "../hooks/useLocale";
 import { clock } from "./PlaybackBanner";
 
@@ -15,17 +15,21 @@ export const EpisodeProgress = memo(function EpisodeProgress({
   const progress = usePersonal((state) =>
     state.progress.find((item) => item.itemKey === itemKey),
   );
+  const markedWatched = usePersonal((state) => state.watched.includes(itemKey));
   const { t } = useLocale();
-  if (!progress || progress.seconds <= 0) return null;
-  const total = progress.duration || duration || 0;
-  const percent = total > 0 ? Math.min(100, Math.round((progress.seconds / total) * 100)) : 0;
-  const watched = total > 0 && progress.seconds >= total * 0.9;
+  const total = progress?.duration || duration || 0;
+  const watched = markedWatched || (!!progress && total > 0 && progress.seconds >= total * 0.9);
+  if (!watched && !isResumableProgress(progress ? { seconds: progress.seconds, duration: total || undefined } : undefined)) {
+    return null;
+  }
+  const percent =
+    !watched && progress && total > 0 ? Math.min(100, Math.round((progress.seconds / total) * 100)) : 0;
   return (
     <span className="episode-progress" data-progress-key={itemKey}>
       <span>
         {watched
           ? `✓ ${t("library.watched")}`
-          : `${t("library.resume")} ${clock(progress.seconds)}`}
+          : `${t("library.resume")} ${clock(progress!.seconds)}`}
       </span>
       {percent > 0 && (
         <span

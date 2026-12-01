@@ -358,7 +358,7 @@ test.each(["Movies", "Series"] as const)(
     const itemKey = kind === "Movies" ? "v100" : "s200";
 
     act(() => {
-      usePersonal.getState().rememberProgress(itemKey, 120, 3600, true);
+      usePersonal.getState().rememberProgress(itemKey, 240, 3600, true);
     });
     await settle(100);
 
@@ -488,7 +488,7 @@ test("movie details modal shows both Resume and Play from beginning when progres
     Object.keys(useLibrary.getState().movieDetails)[0] ??
     "xtream:pl-1:v1:bd0fbb1ceed6f74ca27d9848db91f1c8:movie:101";
   act(() => {
-    usePersonal.getState().rememberProgress(movieKey, 125, 3600, true);
+    usePersonal.getState().rememberProgress(movieKey, 240, 3600, true);
   });
   await settle(100);
 

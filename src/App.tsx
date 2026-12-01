@@ -83,7 +83,7 @@ import {
   libraryPlaybackUrl,
   useLibrary,
 } from "./stores/library";
-import { usePersonal } from "./stores/personal";
+import { isResumableProgress, usePersonal } from "./stores/personal";
 import { useParentalSession } from "./stores/parental";
 import {
   ASPECTS,
@@ -241,6 +241,8 @@ export default function App() {
     favourites,
     lastPlayed,
     progressFor,
+    isWatched,
+    markWatched,
     toggleFavourite,
     rememberLast,
     rememberProgress,
@@ -250,6 +252,8 @@ export default function App() {
       favourites: s.favourites,
       lastPlayed: s.lastPlayed,
       progressFor: s.progressFor,
+      isWatched: s.isWatched,
+      markWatched: s.markWatched,
       toggleFavourite: s.toggleFavourite,
       rememberLast: s.rememberLast,
       rememberProgress: s.rememberProgress,
@@ -2183,7 +2187,12 @@ export default function App() {
           group: categoryName,
           logo: ("logo" in selection.item && selection.item.logo) ? selection.item.logo : "",
           url,
-          ...(progress?.seconds && !selection.restart ? { resumeAt: progress.seconds } : {}),
+          ...(progress &&
+          isResumableProgress(progress) &&
+          !isWatched(selection.item.key) &&
+          !selection.restart
+            ? { resumeAt: progress.seconds }
+            : {}),
         };
         finiteSelection.current = selection;
         rememberLast({
@@ -2717,18 +2726,24 @@ export default function App() {
     isUpNextPromptVisibleRef.current = false;
   }, [current?.id]);
 
+  const UP_NEXT_LEAD_SECONDS = 5;
   const configuredUpNextSec = getUpNextSeconds(settings.upNextCountdown);
-  const upNextStartSec = configuredUpNextSec > 0 ? configuredUpNextSec + 1 : 0;
+  const upNextStartSec =
+    configuredUpNextSec > 0 ? configuredUpNextSec + UP_NEXT_LEAD_SECONDS : 0;
 
   const playNextEpisode = useCallback(() => {
+    const finished = currentRef.current;
+    if (finished?.mode === "finite") {
+      markWatched(finished.id);
+    }
     const target = nextEpisodeRef.current;
     setUpNextSeconds(null);
     upNextSecondsRef.current = null;
     isUpNextPromptVisibleRef.current = false;
     setUpNextDismissed(true);
     if (!target) return;
-    void selectFinite({ kind: "episode", item: target });
-  }, [selectFinite]);
+    void selectFinite({ kind: "episode", item: target, restart: true });
+  }, [markWatched, selectFinite]);
 
   const handleUpNextCancel = useCallback(() => {
     setUpNextSeconds(null);
@@ -2770,7 +2785,7 @@ export default function App() {
         ? 0
         : Math.min(
             configuredUpNextSec,
-            Math.max(0, Math.ceil((remaining ?? upNextStartSec) - 1)),
+            Math.max(0, Math.ceil((remaining ?? upNextStartSec) - UP_NEXT_LEAD_SECONDS)),
           );
       if (initialSec <= 0) {
         playNextEpisode();
