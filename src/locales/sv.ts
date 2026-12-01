@@ -209,6 +209,7 @@ export default {
   "settings.themeHint": "Välj färgtema för gränssnittet",
   "settings.themeAqua": "Aqua Translucent",
   "settings.themeReely": "Reely Midnight",
+  "settings.releaseLock": "Lås upp",
   "settings.textSize": "Textstorlek",
   "settings.small": "Liten",
   "settings.medium": "Mellan",

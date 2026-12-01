@@ -4099,6 +4099,12 @@ export default function App() {
   useEffect(() => {
     let idleTimer: number | undefined;
     const timeoutMs = getScreensaverTimeoutSeconds(settings.screensaverTimeout) * 1000;
+    if (timeoutMs <= 0) {
+      if (screensaverActiveRef.current) {
+        setScreensaverActive(false);
+      }
+      return;
+    }
 
     const resetIdle = () => {
       if (idleTimer !== undefined) window.clearTimeout(idleTimer);

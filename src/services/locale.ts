@@ -219,6 +219,7 @@ const ENGLISH = {
   "settings.themeHint": "Choose the visual colour palette for the interface",
   "settings.themeAqua": "Aqua Translucent",
   "settings.themeReely": "Reely Midnight",
+  "settings.releaseLock": "Unlock",
   "settings.textSize": "Text size",
   "settings.small": "Small",
   "settings.medium": "Medium",
