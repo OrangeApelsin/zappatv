@@ -74,6 +74,15 @@ export function VodMovieDetails({
       onToggleFavourite();
     }
   });
+  const detail = frame?.value
+    ? {
+        ...frame.value,
+        year: frame.value.year || movie.year || "",
+        rating: frame.value.rating || movie.rating || "",
+        genre: frame.value.genre || movie.genre || "",
+        logo: frame.value.logo || movie.logo,
+      }
+    : undefined;
   return (
     <div
       id="view-vod-details"
@@ -92,7 +101,7 @@ export function VodMovieDetails({
           state={frame?.state ?? "loading"}
           title={movie.name}
           trail={[movie.group, movie.name]}
-          detail={frame?.value}
+          detail={detail}
           itemKeys={[movie.key]}
           resumeAt={progress?.seconds}
           focused={action === playIndex}

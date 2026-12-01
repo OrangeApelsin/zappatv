@@ -6654,10 +6654,11 @@ html[dir="rtl"] .vod-load-stage { text-align: left; }
 .sr-actions .focused { outline: 4px solid currentColor; }
 #view-vod-details { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; padding: 64px; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .72); z-index: 35; }
 .vod-movie-card { display: flex; flex-direction: column; width: 1180px; max-width: 78%; max-height: 920px; min-height: 0; overflow: hidden; padding: 28px; border-radius: 24px; background: var(--bg); border: 1px solid var(--line); box-shadow: var(--lift); }
-.vod-modal-favourite { align-self: flex-start; margin: 0; }
+.vod-modal-favourite:not(.media-icon-btn) { align-self: flex-start; margin: 0; }
 .media-icon-actions-wrap { display: flex; flex-direction: column; align-items: flex-start; margin: 12px 0 18px; }
 .media-icon-actions { display: flex; align-items: center; }
-.media-icon-actions > * + * { margin-inline-start: 16px; }
+#view-vod-details .media-icon-actions .btn.media-icon-btn + .btn.media-icon-btn { margin-left: 24px; }
+html[dir="rtl"] #view-vod-details .media-icon-actions .btn.media-icon-btn + .btn.media-icon-btn { margin-left: 0; margin-right: 24px; }
 #view-vod-details .media-icon-actions .btn.media-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -6732,10 +6733,22 @@ html[data-theme="reely-magenta"] #view-vod-details .media-icon-actions .btn.medi
   border-radius: 16px;
 }
 .media-meta-sections {
-  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
-.media-meta-sections > * + * {
-  margin-top: 10px;
+.media-meta-sections .media-meta-row {
+  flex: 0 0 50%;
+  width: 50%;
+  padding-right: 24px;
+  margin-bottom: 14px;
+  box-sizing: border-box;
+}
+html[dir="rtl"] .media-meta-sections .media-meta-row {
+  padding-right: 0;
+  padding-left: 24px;
 }
 .media-meta-row {
   display: flex;
@@ -6810,12 +6823,12 @@ html[data-theme="reely-magenta"] #view-vod-details .media-icon-actions .btn.medi
 #view-vod-details .media-play-action:not(.media-icon-btn):focus .icon {
   stroke: #ffffff;
 }
-#view-vod-details .media-hero-copy { padding: 4px; }
-#view-vod-details .media-detail-body { flex: 0 1 auto; overflow-y: auto; }
+#view-vod-details .media-hero-copy { padding: 4px; overflow: visible; }
+#view-vod-details .media-detail-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 #view-vod-details .media-appbar, #view-vod-details .media-breadcrumb { flex-shrink: 0; }
-#view-vod-details .media-hero { flex-shrink: 0; }
+#view-vod-details .media-hero { flex-shrink: 0; align-items: flex-start; }
 #view-vod-details .media-play-action:not(.media-icon-btn) { flex-shrink: 0; min-width: 280px; white-space: nowrap; }
-#view-vod-details .media-details { flex: 0 1 auto; width: 100%; height: auto; min-height: 0; padding: 0; border: 0; }
+#view-vod-details .media-details { display: flex; flex-direction: column; flex: 1 1 auto; width: 100%; height: auto; max-height: 100%; min-height: 0; padding: 0; border: 0; overflow: hidden; }
 
 .sr-ep.focused .sr-ep-sub {
   color: var(--on-focus);
