@@ -143,7 +143,7 @@ async function startNative(
   expect(item).toBeTruthy();
   if (resume) {
     const { usePersonal } = await import("../src/stores/personal");
-    usePersonal.getState().rememberProgress(item!.key, 40, 3600, true);
+    usePersonal.getState().rememberProgress(item!.key, 240, 3600, true);
     await settle(20);
   }
   if (kind === "movie") fireEvent.click(screen.getAllByRole("button", { name: /^(Play|Resume)/ })[0]);
@@ -174,7 +174,7 @@ test.each(
     expect(av.urls.at(-1)).toBe(
       `http://provider.example/${kind === "movie" ? "movie/viewer/secret/100" : "series/viewer/secret/201"}.mkv`,
     );
-    if (resume) expect(av.getCurrentTime()).toBe(40000);
+    if (resume) expect(av.getCurrentTime()).toBe(240000);
     expect(av.getState()).toBe("PLAYING");
     expect(document.querySelector(".picture-state.failed")).toBeNull();
   },

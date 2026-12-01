@@ -120,11 +120,11 @@ test("refresh reordering retains the selected episode key and removal falls back
   expect(document.querySelector(".sr-ep-scroller")?.scrollTop).toBe(0);
 });
 test("both layouts react to the same source-scoped resume/watched record and ignore equal foreign provider IDs", () => {
-  seed([episodes[0]]);
+  seed([{ ...episodes[0], durationSeconds: 1000 }]);
   usePersonal.setState({
     progress: [
-      { itemKey: episodes[0].key, seconds: 30 },
-      { itemKey: "xtream:source-b:episode:1", seconds: 99, duration: 100 },
+      { itemKey: episodes[0].key, seconds: 300 },
+      { itemKey: "xtream:source-b:episode:1", seconds: 990, duration: 1000 },
     ],
   });
   render(
@@ -137,7 +137,7 @@ test("both layouts react to the same source-scoped resume/watched record and ign
             key: episodes[0].key,
             kind: "episode",
             name: episodes[0].name,
-            durationSeconds: 100,
+            durationSeconds: 1000,
           },
         ]}
         state="loaded"
@@ -155,7 +155,7 @@ test("both layouts react to the same source-scoped resume/watched record and ign
   ).toEqual(["30", "30"]);
   act(() =>
     usePersonal.setState({
-      progress: [{ itemKey: episodes[0].key, seconds: 95, duration: 100 }],
+      progress: [{ itemKey: episodes[0].key, seconds: 950, duration: 1000 }],
     }),
   );
   expect(screen.getAllByText("✓ Watched")).toHaveLength(2);

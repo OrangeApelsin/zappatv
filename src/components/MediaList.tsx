@@ -95,7 +95,7 @@ export const MediaList = memo(function MediaList({
         )}
         <Text value={item.name} className="row-label" marquee />
         {item.meta && <span className="media-meta">{item.meta}</span>}
-        {item.kind === "episode" && (
+        {(item.kind === "episode" || item.kind === "movie") && (
           <EpisodeProgress itemKey={item.key} duration={item.durationSeconds} />
         )}
         {item.rating && (
