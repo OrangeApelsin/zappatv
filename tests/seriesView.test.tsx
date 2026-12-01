@@ -85,13 +85,38 @@ describe("Dedicated Series Episodes Hub (SeriesView)", () => {
     cleanup();
   });
 
-  it("renders large left poster, series metadata, season pills, and episodes", () => {
+  it("renders left poster, full left-column series metadata, season pills, and episodes (TICKET-2605)", () => {
+    useLibrary.setState({
+      seriesDetails: {
+        s501: {
+          ...useLibrary.getState().seriesDetails.s501,
+          value: {
+            ...useLibrary.getState().seriesDetails.s501.value!,
+            director: "Jesse Armstrong",
+            releaseDate: "2018-06-03",
+            country: "USA",
+            age: "TV-MA",
+          },
+        },
+      },
+    });
     render(<SeriesView series={MOCK_SERIES} onPlayEpisode={() => {}} onBack={() => {}} />);
 
     // Left and right titles
     expect(screen.getAllByText("Succession").length).toBeGreaterThan(0);
     expect(screen.getByText("2 seasons")).toBeTruthy();
     expect(screen.getByText("3 episodes")).toBeTruthy();
+
+    // Left-column metadata block below poster
+    const leftDetails = document.querySelector(".sr-left .sr-left-details");
+    expect(leftDetails).toBeTruthy();
+    expect(leftDetails?.textContent).toContain("Overview");
+    expect(leftDetails?.textContent).toContain("Roy family");
+    expect(leftDetails?.textContent).toContain("Brian Cox, Jeremy Strong");
+    expect(leftDetails?.textContent).toContain("Jesse Armstrong");
+    expect(leftDetails?.textContent).toContain("2018-06-03");
+    expect(leftDetails?.textContent).toContain("USA");
+    expect(document.querySelector(".sr-right .sr-plot")).toBeNull();
 
     // Season pills
     expect(screen.getByRole("button", { name: "Season 1" })).toBeTruthy();
