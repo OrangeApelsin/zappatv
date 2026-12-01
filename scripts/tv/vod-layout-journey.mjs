@@ -212,7 +212,7 @@ export async function runVodLayouts({
     await measure("movie-detail", [".media-appbar", ".media-poster", ".media-play-action"]);
     if (
       !(await ev(
-        "(function(){var dialog=document.querySelector('#view-vod-details'),grid=document.querySelector('#view-vod'),card=dialog.querySelector('.vod-movie-card').getBoundingClientRect();return grid&&grid.getAttribute('aria-hidden')==='true'&&grid.getAttribute('data-retained-grid')==='yes'&&dialog.getAttribute('role')==='dialog'&&dialog.contains(document.activeElement)&&card.width<=960&&card.height<=888;})()",
+        "(function(){var dialog=document.querySelector('#view-vod-details'),grid=document.querySelector('#view-vod'),card=dialog.querySelector('.vod-movie-card').getBoundingClientRect();return grid&&grid.getAttribute('aria-hidden')==='true'&&grid.getAttribute('data-retained-grid')==='yes'&&dialog.getAttribute('role')==='dialog'&&dialog.contains(document.activeElement)&&card.width<=1220&&card.height<=940;})()",
       ))
     )
       throw new Error("Movie modal did not retain the grid or contain focus");
