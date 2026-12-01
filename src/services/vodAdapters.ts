@@ -1,6 +1,13 @@
 import type { ShapedVodItem } from "../workers/vodWorker";
 import type { XtreamMovieDetail } from "./xtream";
 
+const PROVIDER_FAVOURITE_GROUP = /favou?rit/i;
+
+/** Match English and Swedish provider favourite category names (Favorite/s, Favourite/s, Favorit/er). */
+export function isProviderFavouriteGroupName(name: string): boolean {
+  return PROVIDER_FAVOURITE_GROUP.test(name.trim());
+}
+
 /** Shared playback handoff; never replace provider metadata with UI labels. */
 export function shapedMovie(item: ShapedVodItem): XtreamMovieDetail {
   if (item.kind !== "movie" || !item.streamId || !item.key.startsWith("xtream:"))

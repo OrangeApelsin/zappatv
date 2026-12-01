@@ -18,8 +18,9 @@ import { isCategoryLocked, useSettings } from "../stores/settings";
 import { useParentalSession } from "../stores/parental";
 import { useVodBrowse, useVodField } from "../stores/vodBrowse";
 import { type ShapedVodItem, searchKey } from "../workers/vodWorker";
+import { isProviderFavouriteGroupName } from "../services/vodAdapters";
 import { BrowseStatus } from "./BrowseStatus";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { PinModal } from "./PinModal";
 import { Poster } from "./Poster";
 import { KeyGuide } from "./KeyGuide";
@@ -232,7 +233,30 @@ export const VodView: React.FC<VodViewProps> = ({
 
   const owner = catalogs[kind];
 
-  // Build categories list: All first, then Resume, Favourites, then groups with items
+  const providerFavouriteGroupIds = useMemo(
+    () =>
+      new Set(
+        groups.filter((g) => isProviderFavouriteGroupName(g.name)).map((g) => g.id),
+      ),
+    [groups],
+  );
+  const localFavouriteKeys = useMemo(
+    () => new Set(favourites.filter((item) => item.kind === kind).map((item) => item.itemKey)),
+    [favourites, kind],
+  );
+  const favouriteKeys = useMemo(() => {
+    if (!providerFavouriteGroupIds.size) return localFavouriteKeys;
+    const set = new Set(localFavouriteKeys);
+    const items = owner?.items ?? rawItems;
+    for (const item of items) {
+      if (item.categoryId && providerFavouriteGroupIds.has(item.categoryId)) {
+        set.add(item.key);
+      }
+    }
+    return set;
+  }, [localFavouriteKeys, providerFavouriteGroupIds, owner, rawItems]);
+
+  // Build categories list: All first, Favourites (local + provider merged), Resume, then groups
   const categoryList = useMemo(() => {
     const list: {
       id: string | null;
@@ -251,9 +275,21 @@ export const VodView: React.FC<VodViewProps> = ({
             : rawItems.length,
       },
     ];
-    const favouritesCount = favourites.filter(
-      (item) => item.kind === kind && catalogs[kind]?.byKey.has(item.itemKey),
-    ).length;
+    let favouritesCount = 0;
+    if (owner) {
+      for (const key of favouriteKeys) {
+        if (owner.byKey.has(key)) favouritesCount += 1;
+      }
+    } else if (rawItems.length) {
+      for (const item of rawItems) {
+        if (favouriteKeys.has(item.key)) favouritesCount += 1;
+      }
+    } else {
+      favouritesCount = localFavouriteKeys.size;
+      for (const g of groups) {
+        if (isProviderFavouriteGroupName(g.name) && g.count) favouritesCount += g.count;
+      }
+    }
     list.push({
       id: null,
       name: t("channel.favourites"),
@@ -267,6 +303,7 @@ export const VodView: React.FC<VodViewProps> = ({
       resume: true,
     });
     for (const g of groups) {
+      if (isProviderFavouriteGroupName(g.name)) continue;
       if (g.count === 0) continue;
       if (owner) {
         const count = owner.query(g.id).length;
@@ -292,16 +329,13 @@ export const VodView: React.FC<VodViewProps> = ({
     loading,
     loadProgress.total,
     kind,
-    favourites,
+    favouriteKeys,
+    localFavouriteKeys.size,
     resumeKeys.size,
     catalogs,
     owner,
     t,
   ]);
-  const favouriteKeys = useMemo(
-    () => new Set(favourites.filter((item) => item.kind === kind).map((item) => item.itemKey)),
-    [favourites, kind],
-  );
   const searchTerm = searchKey(queryKind.current === kind ? appliedQuery : query);
   const filteredItems = useMemo(() => {
     let items = owner
@@ -541,21 +575,21 @@ export const VodView: React.FC<VodViewProps> = ({
       gridWindow.onScroll();
     }
   });
-  const tools: readonly (readonly [string, string])[] = onResumePlayback
+  const tools: readonly (readonly [string, string, IconName])[] = onResumePlayback
     ? [
-        ["movie", t("content.movies")],
-        ["series", t("content.series")],
-        ["layout", t("library.listView")],
-        ["search", t("common.search")],
-        ["settings", t("common.settings")],
-        ["nowPlaying", nowPlayingTitle || t("library.backToPlayer")],
+        ["movie", t("content.movies"), "movie"],
+        ["series", t("content.series"), "series"],
+        ["layout", t("library.listView"), "list"],
+        ["search", t("common.search"), "search"],
+        ["settings", t("common.settings"), "settings"],
+        ["nowPlaying", nowPlayingTitle || t("library.backToPlayer"), "play"],
       ]
     : [
-        ["movie", t("content.movies")],
-        ["series", t("content.series")],
-        ["layout", t("library.listView")],
-        ["search", t("common.search")],
-        ["settings", t("common.settings")],
+        ["movie", t("content.movies"), "movie"],
+        ["series", t("content.series"), "series"],
+        ["layout", t("library.listView"), "list"],
+        ["search", t("common.search"), "search"],
+        ["settings", t("common.settings"), "settings"],
       ];
   const activateTool = (at: number) => {
     if (at < 2) {
@@ -739,7 +773,7 @@ export const VodView: React.FC<VodViewProps> = ({
       {/* Left Column: Switcher Tabs & Category Rail */}
       <div className="vod-left">
         <div className="vod-tabs">
-          {tools.map(([id, label], at) => (
+          {tools.map(([id, label, icon], at) => (
             <button
               type="button"
               key={id}
@@ -751,6 +785,7 @@ export const VodView: React.FC<VodViewProps> = ({
                 activateTool(at);
               }}
             >
+              <Icon name={icon} />
               <span className={`vod-tool-label ${id === "nowPlaying" ? "now-playing-label" : ""}`}>
                 {id === "nowPlaying" ? (
                   <Text value={label} marquee />
@@ -813,7 +848,14 @@ export const VodView: React.FC<VodViewProps> = ({
                   }}
                   onClick={() => activateCategory(idx)}
                 >
-                  <span className="vod-cat-name">{cat.name}</span>
+                  <span className="vod-cat-main">
+                    {(cat.favourite || cat.resume) && (
+                      <span className="vod-cat-icon" aria-hidden="true">
+                        <Icon name={cat.favourite ? "star" : "resume"} />
+                      </span>
+                    )}
+                    <span className="vod-cat-name">{cat.name}</span>
+                  </span>
                   {isLocked && (
                     <span
                       className="vod-cat-lock"
