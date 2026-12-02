@@ -8,7 +8,7 @@ import { useLocale } from "../hooks/useLocale";
 import { KEY, useRemote } from "../hooks/useRemote";
 import type { XtreamEpisode } from "../services/xtream";
 import { useLibrary } from "../stores/library";
-import { usePersonal } from "../stores/personal";
+import { isResumableProgress, usePersonal } from "../stores/personal";
 import { useEpisodeField } from "../stores/vodBrowse";
 import { BrowseStatus } from "./BrowseStatus";
 import { EpisodeProgress } from "./EpisodeProgress";
@@ -119,8 +119,12 @@ export const SeriesView: FC<SeriesViewProps> = ({
     cursor.current = at?.season === season ? at.index : 0;
   };
   const activateEpisode = (ep: XtreamEpisode) => {
-    const progress = usePersonal.getState().progress.find((p) => p.itemKey === ep.key);
-    if (progress && progress.seconds > 0) {
+    const personal = usePersonal.getState();
+    const progress = personal.progress.find((p) => p.itemKey === ep.key);
+    const effective = progress
+      ? { seconds: progress.seconds, duration: progress.duration ?? ep.durationSeconds }
+      : undefined;
+    if (!personal.isWatched(ep.key) && progress && isResumableProgress(effective)) {
       setPromptEpisode({ episode: ep, resumeSeconds: progress.seconds });
       setPromptAction(0);
     } else {
@@ -286,10 +290,17 @@ export const SeriesView: FC<SeriesViewProps> = ({
   });
 
   const plotText = detail?.plot || series.plot || "";
+  const castText = detail?.cast || "";
+  const directorText = detail?.director || "";
+  const genreText = detail?.genre || series.genre || "";
+  const releaseDateText = detail?.releaseDate || "";
+  const countryText = detail?.country || "";
+  const ratingText = detail?.rating || series.rating || "";
+  const yearText = detail?.year || series.year || "";
 
   return (
     <div id="view-series">
-      {/* Left Column: Large Artwork Poster & Metadata */}
+      {/* Left Column: Poster & Full Labeled Metadata */}
       <div className="sr-left">
         <div className="sr-poster">
           <Poster src={series.logo} name={series.name} />
@@ -297,10 +308,52 @@ export const SeriesView: FC<SeriesViewProps> = ({
         <div className="sr-left-info">
           <div className="sr-left-title">{series.name}</div>
           <div className="sr-left-meta">
-            {series.year && <span>{series.year} · </span>}
-            {series.rating && <span>★ {series.rating} · </span>}
-            {series.group || t("content.series")}
+            {yearText && <span>{yearText}</span>}
+            {ratingText && <span className="sr-left-rating">★ {ratingText}</span>}
+            {detail?.age && <span>{detail.age}</span>}
+            {detail?.episodeRunTime && (
+              <span>{t("library.minutes", { count: detail.episodeRunTime })}</span>
+            )}
+            {detail?.tmdbId && <span>TMDB {detail.tmdbId}</span>}
           </div>
+        </div>
+        <div className="sr-left-details">
+          {plotText && (
+            <div className="sr-meta-row">
+              <span className="sr-meta-label">{t("library.overview")}</span>
+              <p className="sr-left-plot">{plotText}</p>
+            </div>
+          )}
+          {castText && (
+            <div className="sr-meta-row">
+              <span className="sr-meta-label">{t("library.cast")}</span>
+              <span className="sr-meta-value">{castText}</span>
+            </div>
+          )}
+          {directorText && (
+            <div className="sr-meta-row">
+              <span className="sr-meta-label">{t("library.director")}</span>
+              <span className="sr-meta-value">{directorText}</span>
+            </div>
+          )}
+          {genreText && (
+            <div className="sr-meta-row">
+              <span className="sr-meta-label">{t("library.genre")}</span>
+              <span className="sr-meta-value">{genreText}</span>
+            </div>
+          )}
+          {releaseDateText && (
+            <div className="sr-meta-row">
+              <span className="sr-meta-label">{t("library.releaseDate")}</span>
+              <span className="sr-meta-value">{releaseDateText}</span>
+            </div>
+          )}
+          {countryText && (
+            <div className="sr-meta-row">
+              <span className="sr-meta-label">{t("library.country")}</span>
+              <span className="sr-meta-value">{countryText}</span>
+            </div>
+          )}
         </div>
         <div className="sr-hint" onClick={onBack}>
           <span>
@@ -309,7 +362,7 @@ export const SeriesView: FC<SeriesViewProps> = ({
         </div>
       </div>
 
-      {/* Right Column: Series Title, Plot, Season Pills, Episode Scroller */}
+      {/* Right Column: Series Title, Counts, Season Pills, Episode Scroller */}
       <div className="sr-right">
         <div className="sr-actions">
           <button
@@ -349,13 +402,10 @@ export const SeriesView: FC<SeriesViewProps> = ({
         <div className="sr-head">
           <div className="sr-title">{series.name}</div>
           <div className="sr-meta">
-            {series.year && <span>{series.year}</span>}
-            {series.rating && <span style={{ color: "#ffb44c" }}>★ {series.rating}</span>}
-            {series.genre && <span>{series.genre}</span>}
+            {series.group && <span>{series.group}</span>}
             <span>{t("library.seasonCount", { count: number(seasonNumbers.length) })}</span>
             <span>{t("library.episodeCount", { count: number(episodes.length) })}</span>
           </div>
-          {plotText && <div className="sr-plot">{plotText}</div>}
         </div>
 
         {state !== "loaded" && (

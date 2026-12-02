@@ -34,7 +34,7 @@ export async function runVodLayouts({
   };
   const key = async (code) => {
     await ev(
-      `(function(){var e=new KeyboardEvent('keydown',{bubbles:true,cancelable:true});Object.defineProperty(e,'keyCode',{value:${code}});window.dispatchEvent(e);})()`,
+      `(function(){['keydown','keyup'].forEach(function(type){var e=new KeyboardEvent(type,{bubbles:true,cancelable:true});Object.defineProperty(e,'keyCode',{value:${code}});window.dispatchEvent(e);});})()`,
     );
     await delay(80);
   };
@@ -142,12 +142,8 @@ export async function runVodLayouts({
       ))
     )
       throw new Error("Grid caption escapes its own poster-width box");
-    if (
-      !(await ev(
-        "(function(){var hint=document.querySelector('.vod-favourite-hint'),target=document.querySelector('.vod-title').textContent;return hint&&hint.textContent.trim().length>0&&(!target||hint.textContent.indexOf(target)<0)&&!!hint.querySelector('.remote-color-green')&&!hint.querySelector('button,[tabindex]');})()",
-      ))
-    )
-      throw new Error("Favourite hint must show concise Green label without item title");
+    if (await ev("!!document.querySelector('.vod-favourite-hint')"))
+      throw new Error("Top-right favourite hint should be removed");
     const retainedGrid = await ev(
       "document.querySelector('#view-vod').setAttribute('data-retained-grid','yes'); true",
     );
@@ -212,7 +208,7 @@ export async function runVodLayouts({
     await measure("movie-detail", [".media-appbar", ".media-poster", ".media-play-action"]);
     if (
       !(await ev(
-        "(function(){var dialog=document.querySelector('#view-vod-details'),grid=document.querySelector('#view-vod'),card=dialog.querySelector('.vod-movie-card').getBoundingClientRect();return grid&&grid.getAttribute('aria-hidden')==='true'&&grid.getAttribute('data-retained-grid')==='yes'&&dialog.getAttribute('role')==='dialog'&&dialog.contains(document.activeElement)&&card.width<=960&&card.height<=888;})()",
+        "(function(){var dialog=document.querySelector('#view-vod-details'),grid=document.querySelector('#view-vod'),card=dialog.querySelector('.vod-movie-card').getBoundingClientRect();return grid&&grid.getAttribute('aria-hidden')==='true'&&grid.getAttribute('data-retained-grid')==='yes'&&dialog.getAttribute('role')==='dialog'&&dialog.contains(document.activeElement)&&card.width<=1220&&card.height<=940;})()",
       ))
     )
       throw new Error("Movie modal did not retain the grid or contain focus");

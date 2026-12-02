@@ -100,11 +100,32 @@
   --control-on: #4c8dff;
   --focus: #ffffff;
   --border-focus: #ffffff;
+  --focus-tint: rgba(56, 139, 253, 0.28);
+  --focus-tint-strong: rgba(56, 139, 253, 0.32);
+  --focus-border: rgba(56, 189, 248, 0.85);
+  --focus-border-strong: rgba(56, 189, 248, 0.9);
+  --focus-glow: 0 8px 24px rgba(0, 194, 255, 0.25), inset 0 0 16px rgba(56, 189, 248, 0.12);
+  --focus-glow-lg: 0 16px 40px rgba(0, 194, 255, 0.25), inset 0 0 20px rgba(56, 189, 248, 0.12);
+  --focus-ring: rgba(56, 139, 253, 0.45);
+  --hover-accent: var(--focus);
+  --hover-text: var(--on-focus);
+  --hover-bg: var(--accent-wash);
+  --hover-overlay-bg: rgba(76, 141, 255, 0.28);
+  --hover-overlay-border: rgba(125, 180, 255, 0.58);
+  --control-surface: rgba(255, 255, 255, 0.11);
   --danger: #ff6b6b;
   /* A channel that will not play is a disappointment rather than a danger, and One UI reserves
      red for rejecting something. Amber says "not right" without saying "stop". */
   --warn: #ffc453;
   --warn-dim: rgba(255, 196, 83, 0.16);
+
+  /* Semantic colorful icon palette */
+  --icon-blue: #38bdf8;
+  --icon-pink: #ff6fa8;
+  --icon-green: #45d483;
+  --icon-gold: #ffc453;
+  --icon-coral: #ff6b6b;
+  --icon-accent: #4c8dff;
 
   /* Dividers and the grey contained button. One UI has no outlined button, so a middle
      emphasis control is grey filled rather than bordered. */
@@ -206,6 +227,153 @@
    * 180ms is still unhurried and takes 70ms out of the wait.
    */
   --t-panel: 180ms;
+}
+
+/* Reely Midnight theme (from docs/theme.md) with #5EEAD4 as hover & focus-accent color.
+   All rgba() expressions use comma-separated syntax for Chromium 63 (Tizen 5.0) parity. */
+html[data-theme="reely"] {
+  --reely-obsidian: #0b0a14;
+  --reely-midnight: #161526;
+  --reely-magenta: #ff2a7a;
+  --reely-violet: #9b2682;
+  --reely-coral: #ff4e33;
+  --reely-icy: #e6faff;
+  --reely-spotlight: #1fd8f1;
+  --reely-marquee: #ffc53d;
+  --reely-signal: #5b8cff;
+  --reely-hover: #5eead4;
+
+  --bg: #0b0a14;
+  --bg-2: #161526;
+  --bg-3: #23203c;
+  --surface: rgba(22, 21, 38, 0.88);
+  --surface-1: rgba(22, 21, 38, 0.88);
+  --surface-2: rgba(35, 32, 60, 0.92);
+  --surface-3: rgba(41, 45, 77, 0.94);
+  --over-video: rgba(11, 10, 20, 0.9);
+  --sheet: #0b0a14;
+  --lift: 0 18px 44px rgba(4, 3, 12, 0.65), inset 0 0 0 1px rgba(230, 250, 255, 0.16);
+
+  --text: #f8fafc;
+  --text-2: #b8c0d6;
+  --text-3: rgba(230, 250, 255, 0.56);
+  --on-focus: #0b0a14;
+  --on-accent: #0b0a14;
+
+  --accent: #ff2a7a;
+  --accent-dim: rgba(155, 38, 130, 0.44);
+  --accent-wash: rgba(255, 42, 122, 0.22);
+  --glow: rgba(94, 234, 212, 0.18);
+  --hue2: #1fd8f1;
+  --control-on: #ff2a7a;
+  --focus: #5eead4;
+  --border-focus: #5eead4;
+  --focus-tint: rgba(94, 234, 212, 0.24);
+  --focus-tint-strong: rgba(94, 234, 212, 0.30);
+  --focus-border: #5eead4;
+  --focus-border-strong: #5eead4;
+  --focus-glow: 0 8px 24px rgba(94, 234, 212, 0.25), inset 0 0 16px rgba(94, 234, 212, 0.14);
+  --focus-glow-lg: 0 16px 40px rgba(94, 234, 212, 0.28), inset 0 0 20px rgba(94, 234, 212, 0.16);
+  --focus-ring: rgba(94, 234, 212, 0.45);
+  --hover-accent: #5eead4;
+  --hover-text: #0b0a14;
+  --hover-bg: rgba(94, 234, 212, 0.22);
+  --hover-overlay-bg: rgba(94, 234, 212, 0.26);
+  --hover-overlay-border: rgba(94, 234, 212, 0.58);
+  --control-surface: rgba(230, 250, 255, 0.10);
+  --danger: #ff6b8a;
+  --warn: #ffc53d;
+  --warn-dim: rgba(255, 197, 61, 0.18);
+  --line: rgba(230, 250, 255, 0.16);
+  --tonal: rgba(35, 32, 60, 0.65);
+
+  --visual-movies: #5b8cff;
+  --visual-series: #ff2a7a;
+  --color-info: #1fd8f1;
+  --color-warning: #ffc53d;
+  --color-success: #5eead4;
+  --color-danger: #ff6b8a;
+  --icon-blue: #1fd8f1;
+  --icon-pink: #ff6fa8;
+  --icon-green: #5eead4;
+  --icon-gold: #ffc53d;
+  --icon-coral: #ff4e33;
+  --icon-accent: #ff2a7a;
+}
+
+/* Reely Magenta theme replicated from ZappaTV-android ReelyColorPalette & .docs/theme.md.
+   All rgba() expressions use comma-separated syntax for Chromium 63 (Tizen 5.0) parity. */
+html[data-theme="reely-magenta"] {
+  --reely-obsidian: #0b0a14;
+  --reely-midnight: #161526;
+  --reely-magenta: #ff2a7a;
+  --reely-violet: #9b2682;
+  --reely-coral: #ff4e33;
+  --reely-icy: #e6faff;
+  --reely-spotlight: #1fd8f1;
+  --reely-marquee: #ffc53d;
+  --reely-signal: #5b8cff;
+  --reely-hover: #ff4e33;
+
+  --bg: #0b0a14;
+  --bg-2: #161526;
+  --bg-3: #1f1d36;
+  --surface: rgba(18, 17, 34, 0.62);
+  --surface-1: rgba(18, 17, 34, 0.62);
+  --surface-2: rgba(22, 21, 38, 0.72);
+  --surface-3: rgba(34, 32, 58, 0.80);
+  --over-video: rgba(11, 10, 20, 0.62);
+  --sheet: #0b0a14;
+  --lift: 0 18px 44px rgba(4, 3, 12, 0.65), inset 0 0 0 1px rgba(230, 250, 255, 0.20);
+  --reely-ambient-glow:
+    radial-gradient(ellipse 65% 45% at 50% 0%, rgba(255, 42, 122, 0.14) 0%, rgba(155, 38, 130, 0.07) 45%, rgba(11, 10, 20, 0) 80%),
+    radial-gradient(circle at 85% 25%, rgba(255, 78, 51, 0.07) 0%, rgba(11, 10, 20, 0) 50%);
+
+  --text: #e6faff;
+  --text-2: rgba(230, 250, 255, 0.70);
+  --text-3: rgba(230, 250, 255, 0.48);
+  --on-focus: #0b0a14;
+  --on-accent: #0b0a14;
+
+  --accent: #ff2a7a;
+  --accent-dim: #4a1536;
+  --accent-wash: rgba(255, 42, 122, 0.18);
+  --glow: rgba(255, 42, 122, 0.20);
+  --hue2: #9b2682;
+  --control-on: #ff2a7a;
+  --focus: #ff4e33;
+  --border-focus: #ff4e33;
+  --focus-tint: rgba(255, 42, 122, 0.20);
+  --focus-tint-strong: rgba(255, 42, 122, 0.28);
+  --focus-border: rgba(255, 78, 51, 0.90);
+  --focus-border-strong: #ff4e33;
+  --focus-glow: 0 8px 24px rgba(255, 42, 122, 0.24), inset 0 0 16px rgba(255, 78, 51, 0.14);
+  --focus-glow-lg: 0 16px 40px rgba(255, 42, 122, 0.28), inset 0 0 20px rgba(255, 78, 51, 0.18);
+  --focus-ring: rgba(255, 78, 51, 0.48);
+  --hover-accent: #ff4e33;
+  --hover-text: #0b0a14;
+  --hover-bg: rgba(255, 42, 122, 0.20);
+  --hover-overlay-bg: rgba(255, 78, 51, 0.26);
+  --hover-overlay-border: rgba(255, 78, 51, 0.58);
+  --control-surface: rgba(230, 250, 255, 0.10);
+  --danger: #ff6b8a;
+  --warn: #ffc53d;
+  --warn-dim: rgba(255, 197, 61, 0.18);
+  --line: rgba(230, 250, 255, 0.20);
+  --tonal: rgba(34, 32, 58, 0.72);
+
+  --visual-movies: #5b8cff;
+  --visual-series: #ff2a7a;
+  --color-info: #1fd8f1;
+  --color-warning: #ffc53d;
+  --color-success: #5eead4;
+  --color-danger: #ff6b8a;
+  --icon-blue: #1fd8f1;
+  --icon-pink: #ff6fa8;
+  --icon-green: #5eead4;
+  --icon-gold: #ffc53d;
+  --icon-coral: #ff4e33;
+  --icon-accent: #ff2a7a;
 }
 
 @media (prefers-reduced-motion: reduce) {

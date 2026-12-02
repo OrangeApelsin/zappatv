@@ -20,7 +20,7 @@ export const INGEST_BATCH_SIZE = 250;
 export const INDEX_BATCH_SIZE = 2048;
 const empty: CatalogItem[] = [];
 const comparators: Record<CatalogSort, (a: CatalogItem, b: CatalogItem) => number> = {
-  added: (a, b) => (b.added || 0) - (a.added || 0),
+  added: (a, b) => (b.added || 0) - (a.added || 0) || (a.num ?? 0) - (b.num ?? 0),
   name: (a, b) => a.name.localeCompare(b.name),
   year: (a, b) => (Number(b.year) || 0) - (Number(a.year) || 0),
   rating: (a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0),

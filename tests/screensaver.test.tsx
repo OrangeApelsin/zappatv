@@ -57,3 +57,14 @@ test("screensaver does NOT activate while playback is actively playing", async (
   await settle(65000);
   expect(document.querySelector(".screensaver-overlay")).toBeNull();
 });
+
+test("screensaver does NOT activate when screensaverTimeout is set to off", async () => {
+  await mountApp(PLAYLIST);
+  const { useSettings } = await import("../src/stores/settings");
+  const { act } = await import("@testing-library/react");
+  act(() => useSettings.getState().set("screensaverTimeout", "off"));
+  await settle(300);
+
+  await settle(65000);
+  expect(document.querySelector(".screensaver-overlay")).toBeNull();
+});

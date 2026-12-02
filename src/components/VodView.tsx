@@ -4,7 +4,7 @@ import { KEY, useRemote } from "../hooks/useRemote";
 import { useScrollWindow } from "../hooks/useScrollWindow";
 import { CATALOG_PHASE_LABELS } from "../services/catalogProgress";
 import { catalogPaint } from "../services/catalogTiming";
-import { titleLetter } from "../services/catalogTitle";
+import { compareTitleKeys, titleKey, titleLetter } from "../services/catalogTitle";
 import {
   POSTER_GAP,
   POSTER_HEIGHT,
@@ -13,16 +13,18 @@ import {
   VOD_ROW_HEIGHT,
 } from "../services/vodMetrics";
 import { useLibrary } from "../stores/library";
-import { usePersonal } from "../stores/personal";
+import type { CatalogSort } from "../services/catalogIndex";
+import { isResumableProgress, usePersonal } from "../stores/personal";
 import { isCategoryLocked, useSettings } from "../stores/settings";
 import { useParentalSession } from "../stores/parental";
-import { useVodBrowse, useVodField } from "../stores/vodBrowse";
+import { type SortDirection, useVodBrowse, useVodField } from "../stores/vodBrowse";
 import { type ShapedVodItem, searchKey } from "../workers/vodWorker";
+import { isProviderFavouriteGroupName } from "../services/vodAdapters";
 import { BrowseStatus } from "./BrowseStatus";
-import { Icon } from "./Icon";
+import { Confirm } from "./Confirm";
+import { Icon, type IconName } from "./Icon";
 import { PinModal } from "./PinModal";
 import { Poster } from "./Poster";
-import { KeyGuide } from "./KeyGuide";
 import { SearchField } from "./SearchField";
 import { Text } from "./Text";
 
@@ -41,6 +43,7 @@ export interface VodViewProps {
 }
 
 const ALPHABET = [
+  "#",
   "A",
   "B",
   "C",
@@ -67,10 +70,53 @@ const ALPHABET = [
   "X",
   "Y",
   "Z",
-  "#",
 ];
 
 const COLUMNS = VOD_COLUMNS;
+
+const SORT_OPTIONS = [
+  {
+    mode: "name" as CatalogSort,
+    labelKey: "library.sortAlphabetically",
+    defaultDir: "asc" as SortDirection,
+    naturalDir: "asc" as SortDirection,
+  },
+  {
+    mode: "added" as CatalogSort,
+    labelKey: "library.sortProvider",
+    defaultDir: "asc" as SortDirection,
+    naturalDir: "desc" as SortDirection,
+  },
+  {
+    mode: "year" as CatalogSort,
+    labelKey: "library.sortYear",
+    defaultDir: "desc" as SortDirection,
+    naturalDir: "desc" as SortDirection,
+  },
+  {
+    mode: "rating" as CatalogSort,
+    labelKey: "library.sortRating",
+    defaultDir: "desc" as SortDirection,
+    naturalDir: "desc" as SortDirection,
+  },
+] as const;
+
+const SORT_CYCLE: readonly CatalogSort[] = ["name", "year", "rating", "added"];
+
+function sortFallbackItems(
+  items: readonly ShapedVodItem[],
+  mode: CatalogSort,
+  dir: SortDirection,
+): ShapedVodItem[] {
+  const opt = SORT_OPTIONS.find((o) => o.mode === mode) ?? SORT_OPTIONS[0];
+  const copy = items.slice().sort((a, b) => {
+    if (mode === "name") return compareTitleKeys(titleKey(a.name), titleKey(b.name));
+    if (mode === "added") return (b.added || 0) - (a.added || 0) || (a.num ?? 0) - (b.num ?? 0);
+    if (mode === "year") return (Number(b.year) || 0) - (Number(a.year) || 0);
+    return (Number(b.rating) || 0) - (Number(a.rating) || 0);
+  });
+  return dir !== opt.naturalDir ? copy.reverse() : copy;
+}
 
 export const VodView: React.FC<VodViewProps> = ({
   active = true,
@@ -113,7 +159,9 @@ export const VodView: React.FC<VodViewProps> = ({
     else setLocalKind(next);
   };
   const [selectedGroup, setSelectedGroup] = useVodField(kind, "selectedGroup");
-  const [sortMode, setSortMode] = useVodField(kind, "sortMode");
+  const sortMode = useVodBrowse((state) => state[kind].sortMode);
+  const sortDirection = useVodBrowse((state) => state[kind].sortDirection);
+  const [sortIndex, setSortIndex] = useVodField(kind, "sortIndex");
   const [focusZone, setFocusZone] = useVodField(kind, "focusZone");
   const [categoryIndex, setCategoryIndex] = useVodField(kind, "categoryIndex");
   const [gridIndex, setGridIndex] = useVodField(kind, "gridIndex");
@@ -148,6 +196,8 @@ export const VodView: React.FC<VodViewProps> = ({
   const savedScroll = useVodBrowse((state) => state[kind].scrollTop);
   const favourites = usePersonal((state) => state.favourites);
   const progress = usePersonal((state) => state.progress);
+  const watched = usePersonal((state) => state.watched);
+  const watchedKeys = useMemo(() => new Set(watched), [watched]);
   const seriesDetails = useLibrary((state) => state.seriesDetails);
   const sourceKey = useLibrary((state) => state.sourceKey);
   const frame = useLibrary((state) => state.searchItems[kind]);
@@ -189,7 +239,7 @@ export const VodView: React.FC<VodViewProps> = ({
 
   const resumeKeys = useMemo(() => {
     const activeProgress = progress.filter(
-      (p) => p.seconds > 0 && (!p.duration || p.seconds < p.duration * 0.95),
+      (p) => !watchedKeys.has(p.itemKey) && isResumableProgress(p),
     );
     if (!activeProgress.length) return new Set<string>();
 
@@ -228,11 +278,34 @@ export const VodView: React.FC<VodViewProps> = ({
       }
     }
     return set;
-  }, [progress, catalogs, kind, rawItems, seriesDetails]);
+  }, [progress, watchedKeys, catalogs, kind, rawItems, seriesDetails]);
 
   const owner = catalogs[kind];
 
-  // Build categories list: All first, then Resume, Favourites, then groups with items
+  const providerFavouriteGroupIds = useMemo(
+    () =>
+      new Set(
+        groups.filter((g) => isProviderFavouriteGroupName(g.name)).map((g) => g.id),
+      ),
+    [groups],
+  );
+  const localFavouriteKeys = useMemo(
+    () => new Set(favourites.filter((item) => item.kind === kind).map((item) => item.itemKey)),
+    [favourites, kind],
+  );
+  const favouriteKeys = useMemo(() => {
+    if (!providerFavouriteGroupIds.size) return localFavouriteKeys;
+    const set = new Set(localFavouriteKeys);
+    const items = owner?.items ?? rawItems;
+    for (const item of items) {
+      if (item.categoryId && providerFavouriteGroupIds.has(item.categoryId)) {
+        set.add(item.key);
+      }
+    }
+    return set;
+  }, [localFavouriteKeys, providerFavouriteGroupIds, owner, rawItems]);
+
+  // Build categories list: All first, Favourites (local + provider merged), Resume, then groups
   const categoryList = useMemo(() => {
     const list: {
       id: string | null;
@@ -251,9 +324,21 @@ export const VodView: React.FC<VodViewProps> = ({
             : rawItems.length,
       },
     ];
-    const favouritesCount = favourites.filter(
-      (item) => item.kind === kind && catalogs[kind]?.byKey.has(item.itemKey),
-    ).length;
+    let favouritesCount = 0;
+    if (owner) {
+      for (const key of favouriteKeys) {
+        if (owner.byKey.has(key)) favouritesCount += 1;
+      }
+    } else if (rawItems.length) {
+      for (const item of rawItems) {
+        if (favouriteKeys.has(item.key)) favouritesCount += 1;
+      }
+    } else {
+      favouritesCount = localFavouriteKeys.size;
+      for (const g of groups) {
+        if (isProviderFavouriteGroupName(g.name) && g.count) favouritesCount += g.count;
+      }
+    }
     list.push({
       id: null,
       name: t("channel.favourites"),
@@ -267,6 +352,7 @@ export const VodView: React.FC<VodViewProps> = ({
       resume: true,
     });
     for (const g of groups) {
+      if (isProviderFavouriteGroupName(g.name)) continue;
       if (g.count === 0) continue;
       if (owner) {
         const count = owner.query(g.id).length;
@@ -292,23 +378,27 @@ export const VodView: React.FC<VodViewProps> = ({
     loading,
     loadProgress.total,
     kind,
-    favourites,
+    favouriteKeys,
+    localFavouriteKeys.size,
     resumeKeys.size,
     catalogs,
     owner,
     t,
   ]);
-  const favouriteKeys = useMemo(
-    () => new Set(favourites.filter((item) => item.kind === kind).map((item) => item.itemKey)),
-    [favourites, kind],
-  );
   const searchTerm = searchKey(queryKind.current === kind ? appliedQuery : query);
   const filteredItems = useMemo(() => {
-    let items = owner
-      ? owner.query(selectedGroup, sortMode)
-      : selectedGroup !== null
-        ? rawItems.filter((item) => item.categoryId === selectedGroup)
-        : rawItems;
+    let items: ShapedVodItem[];
+    if (owner) {
+      const base = owner.query(selectedGroup, sortMode);
+      const opt = SORT_OPTIONS.find((o) => o.mode === sortMode) ?? SORT_OPTIONS[0];
+      items = sortDirection !== opt.naturalDir ? base.slice().reverse() : base;
+    } else {
+      const groupItems =
+        selectedGroup !== null
+          ? rawItems.filter((item) => item.categoryId === selectedGroup)
+          : rawItems;
+      items = sortFallbackItems(groupItems, sortMode, sortDirection);
+    }
     if (searchOpen) {
       if (searchTerm) items = items.filter((item) => item.skey.includes(searchTerm));
     }
@@ -319,6 +409,7 @@ export const VodView: React.FC<VodViewProps> = ({
     owner,
     selectedGroup,
     sortMode,
+    sortDirection,
     rawItems,
     favouritesOnly,
     favouriteKeys,
@@ -367,7 +458,112 @@ export const VodView: React.FC<VodViewProps> = ({
     Math.max(0, filteredItems.length - 1),
   );
   const focusedItem = filteredItems[safeGridIndex] || null;
-  const isFavourite = !!focusedItem && favouriteKeys.has(focusedItem.key);
+  const [pinPrompt, setPinPrompt] = useState<number | null>(null);
+  const [favouriteConfirmItem, setFavouriteConfirmItem] = useState<ShapedVodItem | null>(null);
+  const togglePosterFavourite = useCallback(
+    (item: ShapedVodItem) => {
+      if (onToggleFavourite) {
+        onToggleFavourite(item);
+        return;
+      }
+      const pid = settings.activePlaylist()?.id ?? "";
+      usePersonal.getState().toggleFavourite({
+        itemKey: item.key,
+        playlistId: pid,
+        kind: item.kind,
+        providerId: item.streamId ?? item.seriesId ?? "",
+        categoryKey: `${item.kind}:${item.categoryId ?? ""}`,
+        name: item.name,
+        logo: item.logo,
+        ...(item.kind === "movie" ? { extension: item.ext ?? "mp4" } : {}),
+      });
+    },
+    [onToggleFavourite, settings],
+  );
+  const gridOkContextRef = useRef({
+    active,
+    focusZone,
+    focusedItem,
+    kind,
+    modalOpen: pinPrompt !== null || favouriteConfirmItem !== null,
+    onPlayMovie,
+    onOpenSeries,
+  });
+  gridOkContextRef.current = {
+    active,
+    focusZone,
+    focusedItem,
+    kind,
+    modalOpen: pinPrompt !== null || favouriteConfirmItem !== null,
+    onPlayMovie,
+    onOpenSeries,
+  };
+  useEffect(() => {
+    let timer: number | undefined;
+    let longFired = false;
+    let pressedItem: ShapedVodItem | null = null;
+    const clear = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const ctx = gridOkContextRef.current;
+      if (event.keyCode !== KEY.ENTER || !ctx.active || ctx.modalOpen || ctx.focusZone !== "grid")
+        return;
+      if (!ctx.focusedItem) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.repeat) {
+        clear();
+        if (!longFired) {
+          longFired = true;
+          setFavouriteConfirmItem(pressedItem ?? ctx.focusedItem);
+        }
+        return;
+      }
+      if (timer === undefined && !longFired) {
+        pressedItem = ctx.focusedItem;
+        timer = window.setTimeout(() => {
+          timer = undefined;
+          longFired = true;
+          if (pressedItem) setFavouriteConfirmItem(pressedItem);
+        }, 450);
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.keyCode !== KEY.ENTER) return;
+      if (longFired) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        longFired = false;
+        pressedItem = null;
+        return;
+      }
+      const ctx = gridOkContextRef.current;
+      if (timer !== undefined) {
+        clear();
+        const target = pressedItem;
+        pressedItem = null;
+        if (!ctx.active || ctx.modalOpen || ctx.focusZone !== "grid" || !target) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (ctx.kind === "movie") {
+          ctx.onPlayMovie(target);
+        } else {
+          ctx.onOpenSeries(target);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      clear();
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, []);
 
   const state =
     frame.state === "failed"
@@ -410,23 +606,44 @@ export const VodView: React.FC<VodViewProps> = ({
     }
   }, [groups, selectedGroup, setSelectedGroup, setGridIndex]);
 
-  // Cycle sort mode
+  const selectSortOption = useCallback(
+    (option: (typeof SORT_OPTIONS)[number]) => {
+      const optIdx = SORT_OPTIONS.findIndex((o) => o.mode === option.mode);
+      const nextMode = option.mode;
+      const nextDir: SortDirection =
+        sortMode === option.mode ? (sortDirection === "asc" ? "desc" : "asc") : option.defaultDir;
+      useVodBrowse.getState().update(kind, {
+        sortMode: nextMode,
+        sortDirection: nextDir,
+        ...(optIdx >= 0 ? { sortIndex: optIdx } : {}),
+        gridIndex: 0,
+        selectedKey: "",
+      });
+    },
+    [kind, sortMode, sortDirection],
+  );
+
+  // Cycle sort mode (Yellow key)
   const cycleSort = useCallback(() => {
-    setSortMode((prev) => {
-      if (prev === "added") return "name";
-      if (prev === "name") return "year";
-      if (prev === "year") return "rating";
-      return "added";
+    const idx = SORT_CYCLE.indexOf(sortMode);
+    const nextMode = SORT_CYCLE[(idx + 1) % SORT_CYCLE.length];
+    const nextOption = SORT_OPTIONS.find((o) => o.mode === nextMode) ?? SORT_OPTIONS[0];
+    const optIdx = SORT_OPTIONS.findIndex((o) => o.mode === nextMode);
+    useVodBrowse.getState().update(kind, {
+      sortMode: nextMode,
+      sortDirection: nextOption.defaultDir,
+      ...(optIdx >= 0 ? { sortIndex: optIdx } : {}),
+      gridIndex: 0,
+      selectedKey: "",
     });
-    setGridIndex(0);
-  }, [setSortMode, setGridIndex]);
+  }, [kind, sortMode]);
 
   // Jump to letter in grid
   const jumpToLetter = useCallback(
     (letter: string) => {
       const visibleKeys = new Set(filteredItems.map((item) => item.key));
       const ordered =
-        owner && sortMode !== "name"
+        owner && (sortMode !== "name" || sortDirection !== "asc")
           ? owner.query(selectedGroup, "name").filter((item) => visibleKeys.has(item.key))
           : filteredItems;
       const targetIndex = owner
@@ -435,13 +652,15 @@ export const VodView: React.FC<VodViewProps> = ({
       if (targetIndex !== -1) {
         useVodBrowse.getState().update(kind, {
           sortMode: "name",
+          sortDirection: "asc",
+          sortIndex: 0,
           gridIndex: targetIndex,
           selectedKey: ordered[targetIndex].key,
           focusZone: "grid",
         });
       }
     },
-    [filteredItems, owner, sortMode, searchOpen, selectedGroup, kind],
+    [filteredItems, owner, sortMode, sortDirection, selectedGroup, kind],
   );
 
   const gridWindow = useScrollWindow(
@@ -463,7 +682,6 @@ export const VodView: React.FC<VodViewProps> = ({
     categoryList,
   );
   const session = useParentalSession();
-  const [pinPrompt, setPinPrompt] = useState<number | null>(null);
 
   const activateCategory = (at: number) => {
     const category = categoryList[at];
@@ -541,21 +759,21 @@ export const VodView: React.FC<VodViewProps> = ({
       gridWindow.onScroll();
     }
   });
-  const tools: readonly (readonly [string, string])[] = onResumePlayback
+  const tools: readonly (readonly [string, string, IconName])[] = onResumePlayback
     ? [
-        ["movie", t("content.movies")],
-        ["series", t("content.series")],
-        ["layout", t("library.listView")],
-        ["search", t("common.search")],
-        ["settings", t("common.settings")],
-        ["nowPlaying", nowPlayingTitle || t("library.backToPlayer")],
+        ["movie", t("content.movies"), "movie"],
+        ["series", t("content.series"), "series"],
+        ["layout", t("library.listView"), "list"],
+        ["search", t("common.search"), "search"],
+        ["settings", t("common.settings"), "settings"],
+        ["nowPlaying", nowPlayingTitle || t("library.backToPlayer"), "play"],
       ]
     : [
-        ["movie", t("content.movies")],
-        ["series", t("content.series")],
-        ["layout", t("library.listView")],
-        ["search", t("common.search")],
-        ["settings", t("common.settings")],
+        ["movie", t("content.movies"), "movie"],
+        ["series", t("content.series"), "series"],
+        ["layout", t("library.listView"), "list"],
+        ["search", t("common.search"), "search"],
+        ["settings", t("common.settings"), "settings"],
       ];
   const activateTool = (at: number) => {
     if (at < 2) {
@@ -572,7 +790,8 @@ export const VodView: React.FC<VodViewProps> = ({
 
   // Remote key navigation
   useRemote((code, event) => {
-    if (!active || event.defaultPrevented) return;
+    if (!active || pinPrompt !== null || favouriteConfirmItem !== null || event.defaultPrevented)
+      return;
     if (focusZone === "search" && !(event.target instanceof Node)) return;
     if (code === KEY.GRID) {
       event.preventDefault();
@@ -673,6 +892,32 @@ export const VodView: React.FC<VodViewProps> = ({
       return;
     }
 
+    if (focusZone === "sort") {
+      if (code === inlineStart) {
+        event.preventDefault();
+        if (sortIndex > 0) {
+          setSortIndex((prev) => Math.max(0, prev - 1));
+        } else {
+          setFocusZone("categories");
+        }
+      } else if (code === inlineEnd) {
+        event.preventDefault();
+        setSortIndex((prev) => Math.min(SORT_OPTIONS.length - 1, prev + 1));
+      } else if (code === KEY.UP) {
+        event.preventDefault();
+        setFocusZone("tabs");
+      } else if (code === KEY.DOWN) {
+        event.preventDefault();
+        if (filteredItems.length > 0) setFocusZone("grid");
+        else setFocusZone("categories");
+      } else if (code === KEY.ENTER) {
+        event.preventDefault();
+        const opt = SORT_OPTIONS[sortIndex];
+        if (opt) selectSortOption(opt);
+      }
+      return;
+    }
+
     if (focusZone === "grid") {
       const row = Math.floor(safeGridIndex / COLUMNS);
       const col = safeGridIndex % COLUMNS;
@@ -696,6 +941,8 @@ export const VodView: React.FC<VodViewProps> = ({
         event.preventDefault();
         if (row > 0) {
           setGridIndex((prev) => Math.max(0, prev - COLUMNS));
+        } else if (!loading) {
+          setFocusZone("sort");
         } else {
           setFocusZone("tabs");
         }
@@ -703,15 +950,6 @@ export const VodView: React.FC<VodViewProps> = ({
         event.preventDefault();
         if (row < totalRows - 1) {
           setGridIndex((prev) => Math.min(filteredItems.length - 1, prev + COLUMNS));
-        }
-      } else if (code === KEY.ENTER) {
-        event.preventDefault();
-        if (focusedItem) {
-          if (kind === "movie") {
-            onPlayMovie(focusedItem);
-          } else {
-            onOpenSeries(focusedItem);
-          }
         }
       }
       return;
@@ -739,7 +977,7 @@ export const VodView: React.FC<VodViewProps> = ({
       {/* Left Column: Switcher Tabs & Category Rail */}
       <div className="vod-left">
         <div className="vod-tabs">
-          {tools.map(([id, label], at) => (
+          {tools.map(([id, label, icon], at) => (
             <button
               type="button"
               key={id}
@@ -751,6 +989,7 @@ export const VodView: React.FC<VodViewProps> = ({
                 activateTool(at);
               }}
             >
+              <Icon name={icon} />
               <span className={`vod-tool-label ${id === "nowPlaying" ? "now-playing-label" : ""}`}>
                 {id === "nowPlaying" ? (
                   <Text value={label} marquee />
@@ -760,15 +999,6 @@ export const VodView: React.FC<VodViewProps> = ({
               </span>
             </button>
           ))}
-          <KeyGuide
-            className="vod-favourite-hint"
-            items={[
-              {
-                keys: ["Green"],
-                label: t(isFavourite ? "library.removeFavourite" : "library.addFavourite"),
-              },
-            ]}
-          />
         </div>
 
         <div className="vod-cats-box" ref={catsBoxRef} onScroll={categoryWindow.onScroll}>
@@ -813,7 +1043,17 @@ export const VodView: React.FC<VodViewProps> = ({
                   }}
                   onClick={() => activateCategory(idx)}
                 >
-                  <span className="vod-cat-name">{cat.name}</span>
+                  <span className="vod-cat-main">
+                    {(cat.favourite || cat.resume) && (
+                      <span
+                        className={`vod-cat-icon ${cat.favourite ? "vod-cat-icon-star" : "vod-cat-icon-resume"}`}
+                        aria-hidden="true"
+                      >
+                        <Icon name={cat.favourite ? "star" : "resume"} />
+                      </span>
+                    )}
+                    <span className="vod-cat-name">{cat.name}</span>
+                  </span>
                   {isLocked && (
                     <span
                       className="vod-cat-lock"
@@ -883,6 +1123,38 @@ export const VodView: React.FC<VodViewProps> = ({
               </span>
             </span>
 
+            {!loading && (
+              <div className="vod-sort-bar">
+                {SORT_OPTIONS.map((opt, idx) => {
+                  const isActive = sortMode === opt.mode;
+                  const isFocused = focusZone === "sort" && sortIndex === idx;
+                  const dirLabel = isActive
+                    ? `, ${t(sortDirection === "asc" ? "library.sortAsc" : "library.sortDesc")}`
+                    : "";
+                  return (
+                    <button
+                      type="button"
+                      key={opt.mode}
+                      data-sort-mode={opt.mode}
+                      data-sort-dir={isActive ? sortDirection : undefined}
+                      aria-pressed={isActive}
+                      aria-label={`${t(opt.labelKey)}${dirLabel}`}
+                      className={`vod-sort-btn ${isActive ? "active" : ""} ${isFocused ? "focused" : ""}`}
+                      onClick={() => {
+                        setFocusZone("sort");
+                        selectSortOption(opt);
+                      }}
+                    >
+                      <span>{t(opt.labelKey)}</span>
+                      {isActive && (
+                        <Icon name={sortDirection === "asc" ? "arrowUp" : "arrowDown"} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {loading && (
               <div className="vod-load" data-load-phase={loadProgress.phase}>
                 <div className="vod-load-meter">
@@ -933,14 +1205,7 @@ export const VodView: React.FC<VodViewProps> = ({
                   <span>
                     {t("library.sort", {
                       mode: t(
-                        (
-                          {
-                            added: "library.sortAdded",
-                            name: "library.sortName",
-                            year: "library.sortYear",
-                            rating: "library.sortRating",
-                          } as const
-                        )[sortMode],
+                        (SORT_OPTIONS.find((o) => o.mode === sortMode) ?? SORT_OPTIONS[0]).labelKey,
                       ),
                       key: t("common.yellow"),
                     })}
@@ -998,6 +1263,13 @@ export const VodView: React.FC<VodViewProps> = ({
                   }}
                   key={item.key}
                   className={`vod-tile ${isFocused ? "focused" : ""}`}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setGridIndex(idx);
+                    useVodBrowse.getState().update(kind, { selectedKey: item.key });
+                    setFocusZone("grid");
+                    setFavouriteConfirmItem(item);
+                  }}
                   onClick={() => {
                     setGridIndex(idx);
                     useVodBrowse.getState().update(kind, { selectedKey: item.key });
@@ -1021,6 +1293,15 @@ export const VodView: React.FC<VodViewProps> = ({
                         aria-label={t("channel.favourites")}
                       >
                         ★
+                      </span>
+                    )}
+                    {watchedKeys.has(item.key) && (
+                      <span
+                        role="img"
+                        className="vod-watched"
+                        aria-label={t("library.watched")}
+                      >
+                        ✓
                       </span>
                     )}
                     {item.rating && <div className="vod-poster-rating">★ {item.rating}</div>}
@@ -1067,6 +1348,33 @@ export const VodView: React.FC<VodViewProps> = ({
             activateCategory(idx);
           }}
           onCancel={() => setPinPrompt(null)}
+        />
+      )}
+      {favouriteConfirmItem && (
+        <Confirm
+          title={t(
+            favouriteKeys.has(favouriteConfirmItem.key)
+              ? "library.removeFavourite"
+              : "library.addFavourite",
+          )}
+          body={t(
+            favouriteKeys.has(favouriteConfirmItem.key)
+              ? "library.confirmRemoveFavourite"
+              : "library.confirmAddFavourite",
+            { title: favouriteConfirmItem.name },
+          )}
+          confirmLabel={t(
+            favouriteKeys.has(favouriteConfirmItem.key)
+              ? "library.removeFavourite"
+              : "library.addFavourite",
+          )}
+          cancelLabel={t("common.cancel")}
+          onConfirm={() => {
+            const target = favouriteConfirmItem;
+            setFavouriteConfirmItem(null);
+            togglePosterFavourite(target);
+          }}
+          onCancel={() => setFavouriteConfirmItem(null)}
         />
       )}
     </div>

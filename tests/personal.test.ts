@@ -208,43 +208,50 @@ test("episodes cannot be added to favourites", async () => {
   assert.deepEqual(usePersonal.getState().favourites, []);
 });
 
-test("progress persists after fifteen seconds and keeps only the newest one hundred items", async () => {
+test("progress persists only after 3 minutes (180s) and keeps only the newest one hundred items", async () => {
   const { usePersonal } = await personal();
 
-  usePersonal.getState().rememberProgress("movie:quiet", 14, 100);
+  usePersonal.getState().rememberProgress("movie:quiet", 180, 1000, true);
   assert.equal(usePersonal.getState().progressFor("movie:quiet"), undefined);
   assert.equal(localStorage.getItem("openiptv.personal"), null);
 
-  usePersonal.getState().rememberProgress("movie:quiet", 15, 100);
+  usePersonal.getState().rememberProgress("movie:quiet", 181, 1000);
   assert.deepEqual(usePersonal.getState().progressFor("movie:quiet"), {
     itemKey: "movie:quiet",
-    seconds: 15,
-    duration: 100,
+    seconds: 181,
+    duration: 1000,
   });
 
   for (let index = 0; index < 101; index += 1) {
-    usePersonal.getState().rememberProgress(`movie:${index}`, 15, 120);
+    usePersonal.getState().rememberProgress(`movie:${index}`, 200, 1200);
   }
 
   assert.equal(usePersonal.getState().progress.length, 100);
   assert.equal(usePersonal.getState().progressFor("movie:quiet"), undefined);
   assert.equal(usePersonal.getState().progressFor("movie:0"), undefined);
-  assert.equal(usePersonal.getState().progressFor("movie:100")?.seconds, 15);
+  assert.equal(usePersonal.getState().progressFor("movie:100")?.seconds, 200);
 });
 
-test("progress ignores advancement below the threshold and completion removes it", async () => {
+test("progress ignores advancement below step, marks seen at <10% remaining, and completion marks seen", async () => {
   const { usePersonal } = await personal();
 
-  usePersonal.getState().rememberProgress("movie:1", 15, 100);
-  usePersonal.getState().rememberProgress("movie:1", 29, 100);
-  assert.equal(usePersonal.getState().progressFor("movie:1")?.seconds, 15);
-  usePersonal.getState().rememberProgress("movie:1", 30, 100);
-  assert.equal(usePersonal.getState().progressFor("movie:1")?.seconds, 30);
-  usePersonal.getState().rememberProgress("movie:1", 36, 100, true);
-  assert.equal(usePersonal.getState().progressFor("movie:1")?.seconds, 36);
+  usePersonal.getState().rememberProgress("movie:1", 200, 1000);
+  usePersonal.getState().rememberProgress("movie:1", 214, 1000);
+  assert.equal(usePersonal.getState().progressFor("movie:1")?.seconds, 200);
+  usePersonal.getState().rememberProgress("movie:1", 215, 1000);
+  assert.equal(usePersonal.getState().progressFor("movie:1")?.seconds, 215);
+  usePersonal.getState().rememberProgress("movie:1", 220, 1000, true);
+  assert.equal(usePersonal.getState().progressFor("movie:1")?.seconds, 220);
 
-  usePersonal.getState().completeProgress("movie:1");
+  // Reaching >= 90% (< 10% left) clears resume point and marks item as seen
+  usePersonal.getState().rememberProgress("movie:1", 900, 1000, true);
   assert.equal(usePersonal.getState().progressFor("movie:1"), undefined);
+  assert.equal(usePersonal.getState().isWatched("movie:1"), true);
+
+  usePersonal.getState().rememberProgress("movie:2", 240, 1000);
+  usePersonal.getState().completeProgress("movie:2");
+  assert.equal(usePersonal.getState().progressFor("movie:2"), undefined);
+  assert.equal(usePersonal.getState().isWatched("movie:2"), true);
 });
 
 test("clearing one playlist leaves another playlist unchanged", async () => {
@@ -273,8 +280,8 @@ test("clearing one playlist leaves another playlist unchanged", async () => {
     itemKey: "xtream:first:live:1",
     categoryKey: "live:news",
   });
-  usePersonal.getState().rememberProgress("xtream:first:movie:3", 15, 100);
-  usePersonal.getState().rememberProgress("xtream:second:movie:4", 15, 100);
+  usePersonal.getState().rememberProgress("xtream:first:movie:3", 240, 1000);
+  usePersonal.getState().rememberProgress("xtream:second:movie:4", 240, 1000);
 
   usePersonal.getState().clearPlaylistPersonal("first");
 
@@ -284,7 +291,7 @@ test("clearing one playlist leaves another playlist unchanged", async () => {
   );
   assert.equal(usePersonal.getState().lastPlayed, null);
   assert.equal(usePersonal.getState().progressFor("xtream:first:movie:3"), undefined);
-  assert.equal(usePersonal.getState().progressFor("xtream:second:movie:4")?.seconds, 15);
+  assert.equal(usePersonal.getState().progressFor("xtream:second:movie:4")?.seconds, 240);
 });
 
 test("server or username replacement clears only that playlist after the version increments", async () => {
@@ -343,7 +350,7 @@ test("changing source kind clears personal state after each version increment", 
       name: playlistId,
       logo: "",
     });
-    usePersonal.getState().rememberProgress(`xtream:${playlistId}:movie:2`, 15, 100);
+    usePersonal.getState().rememberProgress(`xtream:${playlistId}:movie:2`, 240, 1000);
   }
   usePersonal.getState().rememberLast({
     playlistId: "first",
@@ -362,7 +369,7 @@ test("changing source kind clears personal state after each version increment", 
   );
   assert.equal(usePersonal.getState().lastPlayed, null);
   assert.equal(usePersonal.getState().progressFor("xtream:first:movie:2"), undefined);
-  assert.equal(usePersonal.getState().progressFor(mediaKey(sourceIdentity(useSettings.getState().playlists[1]), "movie", "2"))?.seconds, 15);
+  assert.equal(usePersonal.getState().progressFor(mediaKey(sourceIdentity(useSettings.getState().playlists[1]), "movie", "2"))?.seconds, 240);
 
   usePersonal.getState().rememberLast({
     playlistId: "second",
@@ -429,7 +436,7 @@ test("full reset clears favourites, last played and progress", async () => {
     itemKey: "alpha",
     categoryKey: "News",
   });
-  usePersonal.getState().rememberProgress("movie:1", 15, 100);
+  usePersonal.getState().rememberProgress("movie:1", 240, 1000);
   const { useSettings } = await import("../src/stores/settings");
 
   useSettings.getState().reset();
@@ -437,5 +444,6 @@ test("full reset clears favourites, last played and progress", async () => {
   assert.deepEqual(usePersonal.getState().favourites, []);
   assert.equal(usePersonal.getState().lastPlayed, null);
   assert.deepEqual(usePersonal.getState().progress, []);
+  assert.deepEqual(usePersonal.getState().watched, []);
   assert.equal(localStorage.getItem("openiptv.personal"), null);
 });

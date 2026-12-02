@@ -11,7 +11,7 @@ import { Playback } from "./settings/Behaviour";
 import { Playlists } from "./settings/Playlists";
 import { Devices } from "./settings/Devices";
 import type { RemoteAccessControl } from "../hooks/useRemoteAccess";
-import { ASPECTS, FONT_SIZES, useSettings } from "../stores/settings";
+import { ASPECTS, FONT_SIZES, THEMES, useSettings } from "../stores/settings";
 import { APP_VERSION } from "../meta";
 
 export interface SettingsDetailNavigation {
@@ -83,9 +83,10 @@ export function Settings({
   const getSectionSubtitle = (id: Section): string => {
     switch (id) {
       case "appearance": {
+        const themeKey = THEMES.find((opt) => opt.id === settings.themeId)?.label ?? "settings.themeAqua";
         const font = FONT_SIZES.find((f) => f.id === settings.fontSizeId)?.label ?? "Medium";
         const logos = settings.showLogos ? "Logos on" : "Logos off";
-        return `Aqua Translucent · ${font} · ${logos}`;
+        return `${t(themeKey)} · ${font} · ${logos}`;
       }
       case "playback": {
         const aspect = ASPECTS.find((a) => a.id === settings.aspectId)?.label ?? "Auto";
@@ -126,6 +127,7 @@ export function Settings({
    * The child raises this while it is asking, and this stands aside.
    */
   const [asking, setAsking] = useState(false);
+  const [stepperLocked, setStepperLocked] = useState(false);
   const [okGuide, setOkGuide] = useState(() => t("common.select"));
   // Every control in the body has to be reachable with the four directional buttons,
   // which the browser will not do on its own. Checklist items 2.2 and 3.2.
@@ -236,6 +238,7 @@ export function Settings({
   const leaveBody = useCallback(() => {
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && bodyRef.current?.contains(focused)) focused.blur();
+    setStepperLocked(false);
     setInSections(true);
   }, []);
 
@@ -243,6 +246,7 @@ export function Settings({
     (event: React.FocusEvent<HTMLDivElement>) => {
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
+      setStepperLocked(Boolean(target.closest('[data-choice-stepper="true"]')));
       let label = target.dataset.okGuide;
       if (!label && target instanceof HTMLInputElement) label = t("common.edit");
       if (!label && target.classList.contains("settings-detail-back")) label = t("common.back");
@@ -250,6 +254,7 @@ export function Settings({
         !label &&
         (target.classList.contains("switch") ||
           target.classList.contains("chip") ||
+          target.classList.contains("choice-stepper") ||
           target.classList.contains("language-picker-current"))
       )
         label = t("common.changeIt");
@@ -299,6 +304,31 @@ export function Settings({
     (code: number, event: KeyboardEvent) => {
       if (asking) return;
       const editing = document.activeElement instanceof HTMLInputElement;
+      const active = document.activeElement;
+      const onStepper =
+        !inSections &&
+        !editing &&
+        active instanceof HTMLElement &&
+        active.hasAttribute("data-choice-stepper");
+
+      if (onStepper && stepperLocked) {
+        if (code === KEY.BACK || code === KEY.ESC) {
+          event.preventDefault();
+          setStepperLocked(false);
+          return;
+        }
+        if (code === inlineStart || code === inlineEnd) {
+          event.preventDefault();
+          active.dispatchEvent(
+            new CustomEvent("zappa:step", { detail: code === inlineStart ? -1 : 1 }),
+          );
+          return;
+        }
+      } else if (onStepper && !stepperLocked && code === KEY.ENTER) {
+        event.preventDefault();
+        setStepperLocked(true);
+        return;
+      }
 
       if (code === KEY.BACK || code === KEY.ESC) {
         event.preventDefault();
@@ -352,11 +382,11 @@ export function Settings({
         return;
       }
 
-      const active = document.activeElement;
+      const activeNow = document.activeElement;
       if (
         detailsRef.current.length &&
         code === KEY.DOWN &&
-        active?.classList.contains("settings-detail-back")
+        activeNow?.classList.contains("settings-detail-back")
       ) {
         const first = bodyRef.current?.querySelector<HTMLElement>(
           "[data-settings-detail-first]",
@@ -370,7 +400,7 @@ export function Settings({
       if (
         detailsRef.current.length &&
         code === KEY.UP &&
-        active?.hasAttribute("data-settings-detail-first")
+        activeNow?.hasAttribute("data-settings-detail-first")
       ) {
         const back = bodyRef.current?.querySelector<HTMLElement>(".settings-detail-back");
         if (back) {
@@ -380,7 +410,7 @@ export function Settings({
         }
       }
 
-      if (moveWithinPlaylistRow(active, code, inlineStart, inlineEnd)) {
+      if (moveWithinPlaylistRow(activeNow, code, inlineStart, inlineEnd)) {
         event.preventDefault();
         return;
       }
@@ -397,6 +427,7 @@ export function Settings({
       asking,
       closeFocused,
       inSections,
+      stepperLocked,
       onClose,
       section,
       move,
@@ -469,19 +500,30 @@ export function Settings({
                     label: details.length ? t("common.back") : t("settings.close"),
                   },
                 ]
-              : [
-                  { keys: ["\u2191", "\u2193", "\u2190", "\u2192"], label: t("common.move") },
-                  { keys: ["OK"], label: okGuide },
-                  {
-                    keys: ["Return"],
-                    label: details.length ? t("common.back") : t("settings.close"),
-                  },
-                ]
+              : stepperLocked
+                ? [
+                    { keys: ["\u2190", "\u2192"], label: t("common.changeIt") },
+                    { keys: ["\u2191", "\u2193"], label: t("common.move") },
+                    { keys: ["Return"], label: t("settings.releaseLock") },
+                  ]
+                : [
+                    { keys: ["\u2191", "\u2193", "\u2190", "\u2192"], label: t("common.move") },
+                    { keys: ["OK"], label: okGuide },
+                    {
+                      keys: ["Return"],
+                      label: details.length ? t("common.back") : t("settings.close"),
+                    },
+                  ]
           }
         />
       </nav>
 
-      <div className="sheet-body" ref={bodyRef} onFocusCapture={updateOkGuide}>
+      <div
+        className="sheet-body"
+        ref={bodyRef}
+        data-stepper-locked={stepperLocked ? "true" : "false"}
+        onFocusCapture={updateOkGuide}
+      >
         {detail && (
           <header className="settings-detail-appbar">
             <button

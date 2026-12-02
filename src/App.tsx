@@ -66,6 +66,7 @@ import { onTizen } from "./services/player";
 import { developmentRemoteAccess } from "./services/remoteServer";
 import { searchChannels } from "./services/search";
 import { read, write } from "./services/store";
+import { isProviderFavouriteGroupName } from "./services/vodAdapters";
 import {
   formatXtreamRating,
   type XtreamContentKind,
@@ -82,10 +83,11 @@ import {
   libraryPlaybackUrl,
   useLibrary,
 } from "./stores/library";
-import { usePersonal } from "./stores/personal";
+import { isResumableProgress, usePersonal } from "./stores/personal";
 import { useParentalSession } from "./stores/parental";
 import {
   ASPECTS,
+  applyDocumentTheme,
   getScreensaverTimeoutSeconds,
   getUpNextSeconds,
   isCategoryLocked,
@@ -239,6 +241,8 @@ export default function App() {
     favourites,
     lastPlayed,
     progressFor,
+    isWatched,
+    markWatched,
     toggleFavourite,
     rememberLast,
     rememberProgress,
@@ -248,6 +252,8 @@ export default function App() {
       favourites: s.favourites,
       lastPlayed: s.lastPlayed,
       progressFor: s.progressFor,
+      isWatched: s.isWatched,
+      markWatched: s.markWatched,
       toggleFavourite: s.toggleFavourite,
       rememberLast: s.rememberLast,
       rememberProgress: s.rememberProgress,
@@ -275,6 +281,7 @@ export default function App() {
       screensaverTimeout: s.screensaverTimeout,
       parentalPin: s.parentalPin,
       lockedCategoryKeys: s.lockedCategoryKeys,
+      themeId: s.themeId,
       fontSizeId: s.fontSizeId,
       scale: s.scale,
       set: s.set,
@@ -300,6 +307,10 @@ export default function App() {
   useLayoutEffect(() => {
     applyDocumentLocale(locale);
   }, [locale]);
+
+  useLayoutEffect(() => {
+    applyDocumentTheme(settings.themeId);
+  }, [settings.themeId]);
 
   const inlineStart = direction === "rtl" ? KEY.RIGHT : KEY.LEFT;
   const inlineEnd = direction === "rtl" ? KEY.LEFT : KEY.RIGHT;
@@ -348,6 +359,7 @@ export default function App() {
   const [panelGuideIndex, setPanelGuideIndex] = useState(0);
   const [osdActive, setOsdActive] = useState(false);
   const [osdCursor, setOsdCursor] = useState(0);
+  const [osdChoiceLocked, setOsdChoiceLocked] = useState(false);
   const [vodRow, setVodRow] = useState<"scrubber" | "transport" | "pills">("transport");
   const [vodIndex, setVodIndex] = useState(2);
   const [scrubPreview, setScrubPreview] = useState<number | null>(null);
@@ -687,21 +699,42 @@ export default function App() {
         : [],
     [activePlaylist, favourites, libraryKind],
   );
+  const libraryProviderFavourites = useMemo(
+    () =>
+      libraryKind
+        ? library.categories[libraryKind].items.filter(
+            (item) =>
+              isProviderFavouriteGroupName(item.name) &&
+              (revealHidden || !savedHidden.has(item.key) || softHiddenSet.has(item.key)),
+          )
+        : [],
+    [library.categories, libraryKind, revealHidden, savedHidden, softHiddenSet],
+  );
+  const libraryProviderFavouriteCount = useMemo(
+    () =>
+      libraryProviderFavourites.reduce(
+        (sum, category) => sum + (library.categoryItems[category.key]?.items.length ?? category.count ?? 0),
+        0,
+      ),
+    [library.categoryItems, libraryProviderFavourites],
+  );
   const libraryCategories = useMemo(() => {
     if (!libraryKind) return [];
-    const provider = revealHidden
-      ? library.categories[libraryKind].items
-      : library.categories[libraryKind].items.filter(
-          (item) => !savedHidden.has(item.key) || softHiddenSet.has(item.key),
-        );
-    return libraryFavourites.length
+    const provider = (
+      revealHidden
+        ? library.categories[libraryKind].items
+        : library.categories[libraryKind].items.filter(
+            (item) => !savedHidden.has(item.key) || softHiddenSet.has(item.key),
+          )
+    ).filter((item) => !isProviderFavouriteGroupName(item.name));
+    return libraryFavourites.length || libraryProviderFavourites.length
       ? [
           {
             key: `${libraryKind}:favourites`,
             id: "favourites",
             kind: libraryKind,
             name: t("channel.favourites"),
-            count: libraryFavourites.length,
+            count: libraryFavourites.length + libraryProviderFavouriteCount,
           },
           ...provider,
         ]
@@ -709,6 +742,8 @@ export default function App() {
   }, [
     library.categories,
     libraryFavourites,
+    libraryProviderFavourites.length,
+    libraryProviderFavouriteCount,
     libraryKind,
     revealHidden,
     savedHidden,
@@ -754,47 +789,65 @@ export default function App() {
 
   const selectedLibraryCategory = libraryKind ? libraryCategories[category] : undefined;
   useEffect(() => {
-    if (
-      !libraryPanelActive ||
-      !selectedLibraryCategory ||
-      selectedLibraryCategory.id === "favourites"
-    )
+    if (!libraryPanelActive || !selectedLibraryCategory) return;
+    if (selectedLibraryCategory.id === "favourites") {
+      for (const favCat of libraryProviderFavourites) {
+        void library.loadCategory(favCat.key);
+      }
       return;
+    }
     void library.loadCategory(selectedLibraryCategory.key);
-  }, [libraryPanelActive, selectedLibraryCategory, library.loadCategory]);
+  }, [libraryPanelActive, selectedLibraryCategory, libraryProviderFavourites, library.loadCategory]);
 
-  const favouriteLibraryItems = useMemo(
-    () =>
-      libraryFavourites.map((favourite) =>
-        favourite.kind === "movie"
-          ? ({
-              key: favourite.itemKey,
-              streamId: favourite.providerId,
-              categoryKey: favourite.categoryKey,
-              name: favourite.name,
-              logo: favourite.logo,
-              extension: favourite.extension ?? "",
-              year: "",
-              rating: "",
-            } satisfies XtreamMovie)
-          : ({
-              key: favourite.itemKey,
-              seriesId: favourite.providerId,
-              categoryKey: favourite.categoryKey,
-              name: favourite.name,
-              logo: favourite.logo,
-              year: "",
-              rating: "",
-            } satisfies XtreamSeries),
-      ),
-    [libraryFavourites],
-  );
+  const favouriteLibraryItems = useMemo(() => {
+    const localItems: LibraryItem[] = libraryFavourites.map((favourite) =>
+      favourite.kind === "movie"
+        ? ({
+            key: favourite.itemKey,
+            streamId: favourite.providerId,
+            categoryKey: favourite.categoryKey,
+            name: favourite.name,
+            logo: favourite.logo,
+            extension: favourite.extension ?? "",
+            year: "",
+            rating: "",
+          } satisfies XtreamMovie)
+        : ({
+            key: favourite.itemKey,
+            seriesId: favourite.providerId,
+            categoryKey: favourite.categoryKey,
+            name: favourite.name,
+            logo: favourite.logo,
+            year: "",
+            rating: "",
+          } satisfies XtreamSeries),
+    );
+    if (!libraryProviderFavourites.length) return localItems;
+    const seen = new Set(localItems.map((item) => item.key));
+    const combined = [...localItems];
+    for (const favCat of libraryProviderFavourites) {
+      const catItems = library.categoryItems[favCat.key]?.items ?? [];
+      for (const item of catItems) {
+        if (!seen.has(item.key)) {
+          seen.add(item.key);
+          combined.push(item);
+        }
+      }
+    }
+    return combined;
+  }, [libraryFavourites, libraryProviderFavourites, library.categoryItems]);
   const selectedLibraryFrame = useMemo<LibraryList<LibraryItem>>(
     () =>
       selectedLibraryCategory
         ? selectedLibraryCategory.id === "favourites"
           ? {
-              state: favouriteLibraryItems.length ? "loaded" : "empty",
+              state: favouriteLibraryItems.length
+                ? "loaded"
+                : libraryProviderFavourites.some(
+                      (c) => (library.categoryItems[c.key]?.state ?? "loading") === "loading",
+                    )
+                  ? "loading"
+                  : "empty",
               items: favouriteLibraryItems,
             }
           : (library.categoryItems[selectedLibraryCategory.key] ?? {
@@ -807,6 +860,7 @@ export default function App() {
           },
     [
       favouriteLibraryItems,
+      libraryProviderFavourites,
       library.categories,
       library.categoryItems,
       libraryKind,
@@ -1755,21 +1809,31 @@ export default function App() {
   const bannerCanRestart = Boolean(bannerGuide?.current?.target);
   const osdPillCount = current?.mode === "finite" || bannerCanRestart ? 4 : 3;
 
-  const activateOsdPill = useCallback(
-    (pillIndex: number) => {
+  const stepOsdChoice = useCallback(
+    (pillIndex: 0 | 1, delta: -1 | 1) => {
       if (pillIndex === 0) {
         const tracks = tuner.audioTracks;
         if (!tracks.length) return;
-        const currentPos = tracks.findIndex((track) => track.index === tuner.currentAudioTrack);
-        const nextTrack = tracks[(currentPos + 1) % tracks.length];
+        const currentPos = Math.max(
+          0,
+          tracks.findIndex((track) => track.index === tuner.currentAudioTrack),
+        );
+        const nextTrack = tracks[(currentPos + delta + tracks.length) % tracks.length];
         if (nextTrack) tuner.setAudioTrack(nextTrack.index);
         return;
       }
-      if (pillIndex === 1) {
-        const options = [-1, ...tuner.subtitleTracks.map((track) => track.index)];
-        const currentPos = options.indexOf(tuner.currentSubtitleTrack);
-        const nextSub = options[(currentPos + 1) % options.length] ?? -1;
-        tuner.setSubtitleTrack(nextSub);
+      const options = [-1, ...tuner.subtitleTracks.map((track) => track.index)];
+      const currentPos = Math.max(0, options.indexOf(tuner.currentSubtitleTrack));
+      const nextSub = options[(currentPos + delta + options.length) % options.length] ?? -1;
+      tuner.setSubtitleTrack(nextSub);
+    },
+    [tuner],
+  );
+
+  const activateOsdPill = useCallback(
+    (pillIndex: number) => {
+      if (pillIndex === 0 || pillIndex === 1) {
+        stepOsdChoice(pillIndex, 1);
         return;
       }
       if (pillIndex === 2) {
@@ -2134,7 +2198,12 @@ export default function App() {
           group: categoryName,
           logo: ("logo" in selection.item && selection.item.logo) ? selection.item.logo : "",
           url,
-          ...(progress?.seconds && !selection.restart ? { resumeAt: progress.seconds } : {}),
+          ...(progress &&
+          isResumableProgress(progress) &&
+          !isWatched(selection.item.key) &&
+          !selection.restart
+            ? { resumeAt: progress.seconds }
+            : {}),
         };
         finiteSelection.current = selection;
         rememberLast({
@@ -2595,12 +2664,15 @@ export default function App() {
     const selection = finiteSelection.current;
     if (selection?.kind === "episode") {
       const ep = selection.item;
-      const seriesDetail = useLibrary.getState().seriesDetails[ep.seriesKey]?.value;
+      const libState = useLibrary.getState();
+      const seriesDetail = libState.seriesDetails[ep.seriesKey]?.value;
       const seriesItem = (library.searchItems.series.items as XtreamSeries[]).find(
         (item) => item.key === ep.seriesKey,
       );
+      const shapedSeries = libState.seriesItems.find((item) => item.key === ep.seriesKey);
       return {
-        seriesTitle: seriesDetail?.name ?? seriesItem?.name,
+        seriesTitle: seriesDetail?.name ?? seriesItem?.name ?? shapedSeries?.name,
+        seriesPoster: seriesDetail?.logo || seriesItem?.logo || shapedSeries?.logo,
         seasonNum: ep.season,
         episodeNum: ep.number,
         episodeTitle: ep.name,
@@ -2668,18 +2740,24 @@ export default function App() {
     isUpNextPromptVisibleRef.current = false;
   }, [current?.id]);
 
+  const UP_NEXT_LEAD_SECONDS = 5;
   const configuredUpNextSec = getUpNextSeconds(settings.upNextCountdown);
-  const upNextStartSec = configuredUpNextSec > 0 ? configuredUpNextSec + 1 : 0;
+  const upNextStartSec =
+    configuredUpNextSec > 0 ? configuredUpNextSec + UP_NEXT_LEAD_SECONDS : 0;
 
   const playNextEpisode = useCallback(() => {
+    const finished = currentRef.current;
+    if (finished?.mode === "finite") {
+      markWatched(finished.id);
+    }
     const target = nextEpisodeRef.current;
     setUpNextSeconds(null);
     upNextSecondsRef.current = null;
     isUpNextPromptVisibleRef.current = false;
     setUpNextDismissed(true);
     if (!target) return;
-    void selectFinite({ kind: "episode", item: target });
-  }, [selectFinite]);
+    void selectFinite({ kind: "episode", item: target, restart: true });
+  }, [markWatched, selectFinite]);
 
   const handleUpNextCancel = useCallback(() => {
     setUpNextSeconds(null);
@@ -2721,7 +2799,7 @@ export default function App() {
         ? 0
         : Math.min(
             configuredUpNextSec,
-            Math.max(0, Math.ceil((remaining ?? upNextStartSec) - 1)),
+            Math.max(0, Math.ceil((remaining ?? upNextStartSec) - UP_NEXT_LEAD_SECONDS)),
           );
       if (initialSec <= 0) {
         playNextEpisode();
@@ -2916,7 +2994,12 @@ export default function App() {
           return;
         }
         if (vodRow === "pills") {
-          activateOsdPill(vodIndex);
+          if (vodIndex === 0 || vodIndex === 1) {
+            setOsdChoiceLocked((locked) => !locked);
+          } else {
+            setOsdChoiceLocked(false);
+            activateOsdPill(vodIndex);
+          }
           chrome.raiseBanner();
           return;
         }
@@ -2936,7 +3019,12 @@ export default function App() {
       return;
     }
     if (osdActive && chrome.banner) {
-      activateOsdPill(osdCursor);
+      if (osdCursor === 0 || osdCursor === 1) {
+        setOsdChoiceLocked((locked) => !locked);
+      } else {
+        setOsdChoiceLocked(false);
+        activateOsdPill(osdCursor);
+      }
       chrome.raiseBanner();
       return;
     }
@@ -3425,6 +3513,7 @@ export default function App() {
          */
         if (current?.mode === "finite") {
           if (code === KEY.UP) {
+            setOsdChoiceLocked(false);
             clearSeekPreview();
             if (!osdActive || !chrome.banner) {
               setOsdActive(true);
@@ -3448,6 +3537,7 @@ export default function App() {
             return;
           }
           if (code === KEY.DOWN) {
+            setOsdChoiceLocked(false);
             clearSeekPreview();
             if (!osdActive || !chrome.banner) {
               setOsdActive(true);
@@ -3478,11 +3568,13 @@ export default function App() {
            */
           const inverted = settings.zappingDirection === "inverted";
           if (code === KEY.UP) {
+            setOsdChoiceLocked(false);
             setOsdActive(false);
             tuner.step(inverted ? -1 : 1);
             return;
           }
           if (code === KEY.DOWN) {
+            setOsdChoiceLocked(false);
             setOsdActive(false);
             tuner.step(inverted ? 1 : -1);
             return;
@@ -3519,6 +3611,12 @@ export default function App() {
                 return;
               }
               if (vodRow === "pills") {
+                if (osdChoiceLocked && (vodIndex === 0 || vodIndex === 1)) {
+                  stepOsdChoice(vodIndex, 1);
+                  chrome.raiseBanner();
+                  return;
+                }
+                setOsdChoiceLocked(false);
                 setVodIndex((i) => Math.min(3, i + 1));
                 chrome.raiseBanner();
                 return;
@@ -3534,22 +3632,31 @@ export default function App() {
               return;
             }
             if (!chrome.showing) {
+              setOsdChoiceLocked(false);
               setOsdActive(true);
               setOsdCursor(0);
               chrome.raiseBanner();
               return;
             }
             if (!osdActive) {
+              setOsdChoiceLocked(false);
               setOsdActive(true);
               setOsdCursor(0);
               chrome.raiseBanner();
               return;
             }
+            if (osdChoiceLocked && (osdCursor === 0 || osdCursor === 1)) {
+              stepOsdChoice(osdCursor, 1);
+              chrome.raiseBanner();
+              return;
+            }
             if (osdCursor < osdPillCount - 1) {
+              setOsdChoiceLocked(false);
               setOsdCursor((c) => c + 1);
               chrome.raiseBanner();
               return;
             }
+            setOsdChoiceLocked(false);
             setOsdActive(false);
             chrome.clear();
             return;
@@ -3570,17 +3677,30 @@ export default function App() {
                 return;
               }
               if (vodRow === "pills") {
+                if (osdChoiceLocked && (vodIndex === 0 || vodIndex === 1)) {
+                  stepOsdChoice(vodIndex, -1);
+                  chrome.raiseBanner();
+                  return;
+                }
+                setOsdChoiceLocked(false);
                 setVodIndex((i) => Math.max(0, i - 1));
                 chrome.raiseBanner();
                 return;
               }
               return;
             }
+            if (osdActive && chrome.banner && osdChoiceLocked && (osdCursor === 0 || osdCursor === 1)) {
+              stepOsdChoice(osdCursor, -1);
+              chrome.raiseBanner();
+              return;
+            }
             if (osdActive && chrome.banner && osdCursor > 0) {
+              setOsdChoiceLocked(false);
               setOsdCursor((c) => c - 1);
               chrome.raiseBanner();
               return;
             }
+            setOsdChoiceLocked(false);
             setOsdActive(false);
             revealPanel();
             return;
@@ -3622,6 +3742,12 @@ export default function App() {
               chrome.raiseBanner();
               return;
             }
+            if (osdActive && chrome.banner && osdChoiceLocked) {
+              setOsdChoiceLocked(false);
+              chrome.raiseBanner();
+              return;
+            }
+            setOsdChoiceLocked(false);
             setOsdActive(false);
             if (chrome.showing) {
               chrome.clear();
@@ -4066,8 +4192,10 @@ export default function App() {
       retryGuide,
       osdActive,
       osdCursor,
+      osdChoiceLocked,
       osdPillCount,
       activateOsdPill,
+      stepOsdChoice,
       inlineStart,
       inlineEnd,
       gridMode,
@@ -4093,6 +4221,12 @@ export default function App() {
   useEffect(() => {
     let idleTimer: number | undefined;
     const timeoutMs = getScreensaverTimeoutSeconds(settings.screensaverTimeout) * 1000;
+    if (timeoutMs <= 0) {
+      if (screensaverActiveRef.current) {
+        setScreensaverActive(false);
+      }
+      return;
+    }
 
     const resetIdle = () => {
       if (idleTimer !== undefined) window.clearTimeout(idleTimer);
@@ -4270,7 +4404,7 @@ export default function App() {
     name: item.name === UNCATEGORISED ? t("channel.uncategorised") : item.name,
     count:
       item.id === "favourites"
-        ? libraryFavourites.length
+        ? Math.max(favouriteLibraryItems.length, item.count ?? 0)
         : (indexedLibraryCounts.get(item.key) ??
           library.categoryItems[item.key]?.items.length ??
           item.count ??
@@ -4343,6 +4477,7 @@ export default function App() {
     () => ({
       active: osdActive,
       cursor: osdCursor,
+      choiceLocked: osdChoiceLocked,
       audioTracks: tuner.audioTracks,
       currentAudioTrack: tuner.currentAudioTrack,
       subtitleTracks: tuner.subtitleTracks,
@@ -4352,10 +4487,24 @@ export default function App() {
       onSelectPill: (pillIndex: number) => {
         setOsdActive(true);
         setOsdCursor(pillIndex);
+        if (pillIndex !== 0 && pillIndex !== 1) setOsdChoiceLocked(false);
         chrome.raiseBanner();
       },
       onActivatePill: (pillIndex: number) => {
+        setOsdChoiceLocked(false);
         activateOsdPill(pillIndex);
+        chrome.raiseBanner();
+      },
+      onStepChoice: (pillIndex: 0 | 1, delta: -1 | 1) => {
+        setOsdActive(true);
+        setOsdCursor(pillIndex);
+        stepOsdChoice(pillIndex, delta);
+        chrome.raiseBanner();
+      },
+      onToggleChoiceLock: (pillIndex: 0 | 1) => {
+        setOsdActive(true);
+        setOsdCursor(pillIndex);
+        setOsdChoiceLocked((locked) => !locked);
         chrome.raiseBanner();
       },
     }),
@@ -4364,8 +4513,10 @@ export default function App() {
       bannerCanRestart,
       chrome.raiseBanner,
       osdActive,
+      osdChoiceLocked,
       osdCursor,
       settings.aspectId,
+      stepOsdChoice,
       tuner.audioTracks,
       tuner.currentAudioTrack,
       tuner.currentSubtitleTrack,
@@ -4476,6 +4627,7 @@ export default function App() {
             osdActive={osdActive}
             activeRow={vodRow}
             rowIndex={vodIndex}
+            choiceLocked={osdChoiceLocked}
             audioTracks={tuner.audioTracks}
             currentAudioTrack={tuner.currentAudioTrack}
             subtitleTracks={tuner.subtitleTracks}
@@ -4503,6 +4655,18 @@ export default function App() {
             onSettings={openSettings}
             onSetAudioTrack={(index) => tuner.setAudioTrack(index)}
             onSetSubtitleTrack={(index) => tuner.setSubtitleTrack(index)}
+            onStepChoice={(idx, delta) => {
+              setVodRow("pills");
+              setVodIndex(idx);
+              stepOsdChoice(idx, delta);
+              chrome.raiseBanner();
+            }}
+            onToggleChoiceLock={(idx) => {
+              setVodRow("pills");
+              setVodIndex(idx);
+              setOsdChoiceLocked((locked) => !locked);
+              chrome.raiseBanner();
+            }}
             onCycleAspect={() => activateOsdPill(2)}
             onOpenEpisodes={() => openPanel()}
             onSelectControl={(row, idx) => {

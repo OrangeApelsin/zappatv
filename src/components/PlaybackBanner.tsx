@@ -5,8 +5,8 @@ import type { Channel, PlaybackTarget } from "../types";
 import { trackLabel, type VideoQualityTier } from "../services/playbackLabels";
 import { useSettings } from "../stores/settings";
 import { Text } from "./Text";
+import { Icon } from "./Icon";
 import { Logo } from "./Logo";
-import { KeyGuide } from "./KeyGuide";
 import { QualityBadge } from "./QualityBadge";
 
 /**
@@ -59,6 +59,7 @@ export interface PlaybackBannerProgramme {
 export interface PlaybackBannerOsd {
   active?: boolean;
   cursor?: number;
+  choiceLocked?: boolean;
   audioTracks?: readonly AudioTrack[];
   currentAudioTrack?: number;
   subtitleTracks?: readonly SubtitleTrack[];
@@ -67,6 +68,8 @@ export interface PlaybackBannerOsd {
   canRestart?: boolean;
   onSelectPill?: (index: number) => void;
   onActivatePill?: (index: number) => void;
+  onStepChoice?: (index: 0 | 1, delta: -1 | 1) => void;
+  onToggleChoiceLock?: (index: 0 | 1) => void;
 }
 
 type PlaybackBannerProps = {
@@ -111,7 +114,6 @@ export function PlaybackBanner({
   const showNumbers = explicitShowNumbers ?? settingsShowNumbers;
   const item = target ?? channel;
   const finite = target?.mode === "finite";
-  const inlineEndArrow = direction === "rtl" ? "←" : "→";
   const displayName = item.name || t("channel.unnamed");
   const programmeTimeRange =
     programme?.startTimestamp !== undefined && programme?.stopTimestamp !== undefined
@@ -137,16 +139,23 @@ export function PlaybackBanner({
         {
           key: "audio",
           color: "red",
-          label: `${t("osd.audio")}: ${trackLabel(activeAudio, t)}`,
+          isChoice: true as const,
+          choiceIndex: 0 as const,
+          prefix: `${t("osd.audio")}: `,
+          value: trackLabel(activeAudio, t),
         },
         {
           key: "subtitles",
           color: "none",
-          label: `${t("osd.subtitles")}: ${activeSubtitle ? trackLabel(activeSubtitle, t) : t(osd.currentSubtitleTrack === -1 ? "common.off" : "osd.auto")}`,
+          isChoice: true as const,
+          choiceIndex: 1 as const,
+          prefix: `${t("osd.subtitles")}: `,
+          value: activeSubtitle ? trackLabel(activeSubtitle, t) : t("common.none"),
         },
         {
           key: "aspect",
           color: "yellow",
+          isChoice: false as const,
           label: `${t("osd.aspect")}: ${formatAspectBadge(osd.aspectId, t)}`,
         },
         ...(osd.canRestart
@@ -154,6 +163,7 @@ export function PlaybackBanner({
               {
                 key: "restart",
                 color: "blue",
+                isChoice: false as const,
                 label: t("guide.playFromStart"),
               },
             ]
@@ -226,56 +236,69 @@ export function PlaybackBanner({
 
       {pills.length > 0 && (
         <div className="pb-controls" role="toolbar" aria-label={t("osd.controls")}>
-          {pills.map((pill, pillIndex) => (
-            <button
-              key={pill.key}
-              type="button"
-              tabIndex={-1}
-              className={`pb-pill ${osd?.active && osd.cursor === pillIndex ? "focused" : ""}`}
-              onMouseDown={(event) => event.preventDefault()}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") event.preventDefault();
-              }}
-              onClick={() => {
-                osd?.onSelectPill?.(pillIndex);
-                osd?.onActivatePill?.(pillIndex);
-              }}
-            >
-              {pill.color !== "none" && (
-                <span className={`pb-pill-badge badge-${pill.color}`} aria-hidden="true" />
-              )}
-              <span>{pill.label}</span>
-            </button>
-          ))}
+          {pills.map((pill, pillIndex) => {
+            const isFocused = Boolean(osd?.active && osd.cursor === pillIndex);
+            const isLocked = Boolean(pill.isChoice && isFocused && osd?.choiceLocked);
+            return (
+              <button
+                key={pill.key}
+                type="button"
+                tabIndex={-1}
+                data-choice-stepper={pill.isChoice ? "true" : undefined}
+                className={`pb-pill ${pill.isChoice ? "pb-choice" : ""} ${
+                  isFocused ? "focused" : ""
+                } ${isLocked ? "locked" : ""}`}
+                onMouseDown={(event) => event.preventDefault()}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") event.preventDefault();
+                }}
+                onClick={() => {
+                  osd?.onSelectPill?.(pillIndex);
+                  if (pill.isChoice) {
+                    osd?.onToggleChoiceLock?.(pill.choiceIndex);
+                  } else {
+                    osd?.onActivatePill?.(pillIndex);
+                  }
+                }}
+              >
+                {pill.color !== "none" && (
+                  <span className={`pb-pill-badge badge-${pill.color}`} aria-hidden="true" />
+                )}
+                {pill.isChoice ? (
+                  <>
+                    <span className="pb-choice-prefix">{pill.prefix}</span>
+                    <span
+                      className="choice-stepper-arrow prev"
+                      aria-hidden="true"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        osd?.onSelectPill?.(pillIndex);
+                        osd?.onStepChoice?.(pill.choiceIndex, -1);
+                      }}
+                    >
+                      <Icon name={direction === "rtl" ? "chevronRight" : "chevronLeft"} />
+                    </span>
+                    <span className="choice-stepper-value">{pill.value}</span>
+                    <span
+                      className="choice-stepper-arrow next"
+                      aria-hidden="true"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        osd?.onSelectPill?.(pillIndex);
+                        osd?.onStepChoice?.(pill.choiceIndex, 1);
+                      }}
+                    >
+                      <Icon name={direction === "rtl" ? "chevronLeft" : "chevronRight"} />
+                    </span>
+                  </>
+                ) : (
+                  <span>{pill.label}</span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
-
-      {/* One guide, because there is now only one state to be in.
-          The green key is taught here rather than in the panel, which has four items already
-          and wraps at five. This has the width of the screen, the key does the same thing in
-          both places, and the banner is the one guide every viewer sees, since it comes up on
-          every channel change. */}
-      <KeyGuide
-        className="pb-hints"
-        items={
-          finite
-            ? [
-                { keys: ["⏪", "⏩"], label: t("guide.seek") },
-                { keys: ["▶", "⏸"], label: t("common.playPause") },
-                { keys: ["⏹"], label: t("common.stop") },
-                { keys: ["Return", inlineEndArrow], label: t("guide.hideThis") },
-              ]
-            : [
-                { keys: ["\u2191", "\u2193"], label: t("guide.changeChannel") },
-                { keys: ["OK"], label: t("common.allChannels") },
-                { keys: ["Green"], label: t("guide.favourite") },
-                /* Two keys, one label, because two keys do it. Right is the shorter reach of the pair
-                   and RETURN is the one every other screen uses, so both are taught rather than
-                   leaving whichever the viewer tries first to be the one that appears not to work. */
-                { keys: ["Return", inlineEndArrow], label: t("guide.hideThis") },
-              ]
-        }
-      />
     </div>
   );
 }

@@ -863,7 +863,14 @@ export const useLibrary = create<LibraryState>((set, get) => ({
             [movieKey]: { state: "loaded", value: fromCache },
           },
         });
-        if (!fresh(key)) refreshWhenIdle(key, owned, refresh);
+        const missingDescriptive = !fromCache.plot && !fromCache.cast && !fromCache.director;
+        const missingExtended =
+          !fromCache.country && !fromCache.age && !fromCache.tmdbId && !fromCache.videoCodec;
+        if (missingDescriptive) {
+          void refresh();
+        } else if (!fresh(key) || missingExtended) {
+          refreshWhenIdle(key, owned, refresh);
+        }
         return;
       }
       await refresh();

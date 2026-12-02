@@ -816,3 +816,63 @@ test("a deferred detail return cannot steal focus from a newly opened confirmati
   await settle(0);
   expect(document.activeElement).toBe(remove);
 });
+
+test("single-field Choice steppers lock Left/Right on focus and release on Return (TICKET-2602)", async () => {
+  const box = (top: number): DOMRect =>
+    ({
+      left: 500,
+      right: 840,
+      top,
+      bottom: top + 64,
+      width: 340,
+      height: 64,
+      x: 500,
+      y: top,
+    }) as DOMRect;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function () {
+    if (!this.closest(".sheet-body")) return box(0);
+    const controls = Array.from(
+      document.querySelectorAll(".sheet-body button:not([hidden]):not([tabindex='-1'])"),
+    );
+    const idx = controls.indexOf(this);
+    return box(100 + Math.max(0, idx) * 100);
+  });
+
+  await mountApp(PLAYLIST);
+  press(KEY.YELLOW);
+  await settle(0);
+
+  const themeStepper = screen.getByRole("button", { name: "Theme, Aqua Translucent" });
+  expect(themeStepper.classList.contains("choice-stepper")).toBe(true);
+  expect(themeStepper.querySelectorAll(".choice-stepper-arrow")).toHaveLength(2);
+
+  // Enter body and move down to Theme stepper -> auto-locks Left/Right
+  press(KEY.RIGHT);
+  await settle(0);
+  press(KEY.DOWN);
+  expect(document.activeElement).toBe(themeStepper);
+  expect(document.querySelector(".sheet-body")?.getAttribute("data-stepper-locked")).toBe("true");
+
+  // Left/Right cycles Theme while locked (does not return to sidebar)
+  press(KEY.RIGHT);
+  expect(screen.getByRole("button", { name: "Theme, Reely Midnight" })).toBe(themeStepper);
+  expect(document.documentElement.getAttribute("data-theme")).toBe("reely");
+  expect(document.querySelector(".sheet-rail")?.classList.contains("focused")).toBe(false);
+
+  // Up/Down still moves between rows while locked
+  press(KEY.DOWN);
+  const textSizeStepper = screen.getByRole("button", { name: "Text size, Medium" });
+  expect(document.activeElement).toBe(textSizeStepper);
+  press(KEY.LEFT);
+  expect(screen.getByRole("button", { name: "Text size, Small" })).toBe(textSizeStepper);
+
+  // Return releases lock without closing Settings
+  press(KEY.BACK);
+  expect(document.querySelector(".sheet")).toBeTruthy();
+  expect(document.querySelector(".sheet-body")?.getAttribute("data-stepper-locked")).toBe("false");
+  expect(document.activeElement).toBe(textSizeStepper);
+
+  // Left now leaves body back to the sidebar rail
+  press(KEY.LEFT);
+  expect(document.querySelector(".sheet-rail")?.classList.contains("focused")).toBe(true);
+});

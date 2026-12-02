@@ -532,4 +532,121 @@ describe("stream address builders", () => {
     expect(session.token).toBe("my-token-abc");
     expect(session.output).toBe("ts");
   });
+
+  test("parses extended provider metadata for movies and series (TICKET-2604)", async () => {
+    payloadByAction({
+      authenticate: authentication(),
+      get_vod_info: {
+        info: {
+          name: "Extended Film",
+          description: "Fallback overview text",
+          actors: "Actor One, Actor Two",
+          director: "Jane Director",
+          genre: "Sci-Fi, Thriller",
+          release_date: "2024-05-12",
+          country: "Sweden",
+          mpaa_rating: "PG-13",
+          backdrop_path: ["http://images.example/backdrop.jpg"],
+          tmdb_id: 98765,
+          youtube_trailer: "abc123",
+          duration_secs: 7200,
+          bitrate: 8500,
+          video: { codec_name: "hevc", width: 3840, height: 2160 },
+          audio: { codec_name: "eac3", channels: 6 },
+        },
+        movie_data: {
+          stream_id: 42,
+          category_id: 9,
+          container_extension: "mkv",
+          added: 1700000000,
+        },
+      },
+      get_series_info: {
+        info: {
+          name: "Extended Series",
+          category_id: 11,
+          overview: "Series overview",
+          actors: "Lead A, Lead B",
+          director: "Show Runner",
+          genre: "Drama",
+          release_date: "2023-09-01",
+          country: "UK",
+          age: "16+",
+          episode_run_time: "45",
+          backdrop_path: "http://images.example/series-bg.jpg",
+          tmdb: "555",
+        },
+        episodes: {},
+      },
+    });
+
+    const session = await authenticateXtream(source);
+    const movie = await loadXtreamMovieDetail(session, "pl-1", "42");
+    expect(movie).toMatchObject({
+      plot: "Fallback overview text",
+      cast: "Actor One, Actor Two",
+      director: "Jane Director",
+      genre: "Sci-Fi, Thriller",
+      releaseDate: "2024-05-12",
+      year: "2024",
+      country: "Sweden",
+      age: "PG-13",
+      backdrop: "http://images.example/backdrop.jpg",
+      tmdbId: "98765",
+      youtubeTrailer: "abc123",
+      videoCodec: "HEVC",
+      videoResolution: "3840×2160",
+      audioCodec: "EAC3 6ch",
+      bitrate: 8500,
+      added: 1700000000,
+    });
+
+    const series = await loadXtreamSeriesDetail(session, "pl-1", "88");
+    expect(series).toMatchObject({
+      plot: "Series overview",
+      cast: "Lead A, Lead B",
+      director: "Show Runner",
+      genre: "Drama",
+      releaseDate: "2023-09-01",
+      year: "2023",
+      country: "UK",
+      age: "16+",
+      episodeRunTime: "45",
+      backdrop: "http://images.example/series-bg.jpg",
+      tmdbId: "555",
+    });
+  });
+
+  test("loadXtreamMovieDetail reads movie_data fallbacks when info is empty (TICKET-2611)", async () => {
+    const fetch = payloadByAction({
+      authenticate: { user_info: { auth: 1, status: "Active" }, server_info: {} },
+      get_vod_info: {
+        info: [],
+        movie_data: {
+          stream_id: "99",
+          category_id: "5",
+          name: "Fallback Movie",
+          plot: "Movie data overview",
+          actors: "Cast A, Cast B",
+          director: "Dir X",
+          genre: "Action",
+          releasedate: "2022-11-01",
+          country: "NO",
+          mpaa_rating: "15+",
+        },
+      },
+    });
+    vi.stubGlobal("fetch", fetch);
+    const session = await authenticateXtream(source);
+    const movie = await loadXtreamMovieDetail(session, "pl-1", "99");
+    expect(movie).toMatchObject({
+      plot: "Movie data overview",
+      cast: "Cast A, Cast B",
+      director: "Dir X",
+      genre: "Action",
+      releaseDate: "2022-11-01",
+      country: "NO",
+      age: "15+",
+    });
+  });
 });

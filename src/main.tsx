@@ -2,7 +2,7 @@ import "./polyfills";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import { useSettings } from "./stores/settings";
+import { applyDocumentTheme, useSettings } from "./stores/settings";
 import { applyDocumentLocale, resolveLocale } from "./services/locale";
 import { markCapabilities } from "./services/capabilities";
 import { applyMetrics } from "./services/metrics";
@@ -19,9 +19,7 @@ if (typeof window !== "undefined" && "webapis" in window) {
   document.documentElement.classList.add("tizen");
 }
 
-if (typeof document !== "undefined") {
-  document.documentElement.setAttribute("data-theme", "aqua");
-}
+applyDocumentTheme(useSettings.getState().themeId);
 
 applyDocumentLocale(resolveLocale(useSettings.getState().locale));
 

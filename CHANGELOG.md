@@ -2,6 +2,30 @@
 
 Notable changes, newest first, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.0] - 2026-12-02
+
+### Added
+
+- **Reely Midnight & Reely Magenta Themes (`TICKET-2601`, `TICKET-2609`)**: Added Reely Midnight (`#5EEAD4` focus accent) and Reely Magenta (`#F472B6` focus accent) themes alongside Aqua Translucent, with Settings Appearance selection and unified translucent hover/focus overlays.
+- **Theme-Driven Colorful Icons (`TICKET-2610`)**: Applied theme-aware semantic accent colors across navigation, VOD, Series, OSD, and Settings icons without solid-fill focus inversion.
+- **VOD Grid Sorting Bar & Numeric-First Sorting (`TICKET-2614`, `TICKET-2616`)**: Added Alphabetically, Provider, Year, and Rating sort pills with dynamic ascending/descending arrows, numeric-first (`#`) alphabetical sorting, and `#` moved to the top of the alphabet jump rail.
+- **Poster Long-Press Favourite Toggle (`TICKET-2613`)**: Added long-press `OK` on VOD posters to confirm adding/removing favourites, merged local and provider favourites, and removed the top-right favourite hint clutter.
+- **Expanded Movie & Series Metadata (`TICKET-2604`, `TICKET-2605`, `TICKET-2611`, `TICKET-2616`)**: Parsed full provider movie and series details (plot, cast, director, genre, rating, year, runtime) into an OSD-matching glassmorphism Movie Details modal and full left-column Series Details view.
+- **Locked Arrow Choice Steppers in Settings & OSD (`TICKET-2602`, `TICKET-2616`)**: Converted Settings `Choice` controls and Live TV / VOD OSD Audio and Subtitles controls into arrow steppers (`OK` enters/exits stepping mode, `Left`/`Right` steps values) with an explicit `None` subtitle option and a Screensaver `Off` setting.
+
+### Changed
+
+- **Muted Translucent Focus Overlays & Light Control Surfaces (`TICKET-2615`, `TICKET-2616`)**: Unified non-home buttons, pills, tabs, dialogs, and resume modals with light resting surfaces (`--control-surface`) and 26–28% translucent focus overlays (`--hover-overlay-bg`), while Settings `Choice` steppers highlight arrows cleanly without background overlays.
+- **Compact Playback OSD & VOD Poster (`TICKET-2616`)**: Tightened Live TV and VOD playback banners, removed bottom key-guide clutter, added vertical 2:3 movie/series posters to VOD OSD, and converted VOD transport controls to pure icon buttons paired with a right-aligned action label.
+- **Standalone Up Next Thumbnail (`TICKET-2606`, `TICKET-2616`)**: Redesigned the Up Next prompt into a clean standalone 16:9 episode thumbnail with centered countdown ring (`OK` plays now, `Return` dismisses) and calibrated resume/seen thresholds (`>3m` start / `<10%` remaining).
+- **Series Detail Top-Row Pill Parity (`TICKET-2616`)**: Aligned Series detail top-row pills and far-right Now Playing marquee styling with the VOD grid toolbar.
+- **Tizen 5.0 & 5.5 Release Scope (`TICKET-2600`)**: Restricted CI and release WGT packaging to verified Tizen 5.0 and 5.5 targets (unsigned for Apps2Samsung).
+
+### Fixed
+
+- **Movie Details Modal Height & Metadata Backfill (`TICKET-2611`, `TICKET-2616`)**: Fixed Chromium 63 flexbox height collapse in the Movie Details modal, added immediate catalog fallback display, and triggered background refresh when cached movie entries lack plot/cast/director fields.
+- **VOD Toolbar Spacing & Layout Parity (`TICKET-2612`, `TICKET-2608`)**: Fixed Chromium 63 `.no-flex-gap` spacing across VOD toolbars, modals, and OSD transport rows, and preserved provider descending sort order in `CatalogIndex`.
+
 ## [1.3.0] - 2026-11-16
 
 ### Added

@@ -36,6 +36,10 @@ export function migratePersonal(saved: SavedPersonal, playlists: Playlist[]): Sa
       const key = remap(item.itemKey);
       return key ? [{ ...item, itemKey: key }] : [];
     }),
+    watched: (saved.watched ?? []).flatMap((itemKey) => {
+      const key = remap(itemKey);
+      return key ? [key] : [];
+    }),
     lastPlayed: saved.lastPlayed
       ? (() => {
           const key = remap(saved.lastPlayed.itemKey, saved.lastPlayed.playlistId);

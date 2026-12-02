@@ -122,6 +122,8 @@ describe("VOD Playback State Machine & Remote Key Laws (TICKET-805)", () => {
 
   test("BACK keeps VOD playing in background when returning to grid, while OSD Stop stops playback", async () => {
     await startMovie();
+    setPlaybackTime(240, 3600);
+    await settle(1000);
 
     // 1. Open OSD
     press(KEY.UP);
@@ -221,7 +223,7 @@ describe("VOD Playback State Machine & Remote Key Laws (TICKET-805)", () => {
 
     // Transport buttons: index 2 is playPause, index 3 is forward 10s, index 5 is stop
     const stopBtn = [...document.querySelectorAll(".vod-btn")][5];
-    expect(stopBtn?.textContent).toContain("Stop");
+    expect(stopBtn?.getAttribute("aria-label")).toBe("Stop");
     expect(stopBtn?.classList.contains("vod-btn-stop")).toBe(true);
 
     // Move to forward 10s button
@@ -229,6 +231,9 @@ describe("VOD Playback State Machine & Remote Key Laws (TICKET-805)", () => {
     await settle(50);
     const forwardBtn = document.querySelectorAll(".vod-btn")[3];
     expect(forwardBtn?.classList.contains("focused")).toBe(true);
+    expect(document.querySelector(".vod-transport-description")?.textContent).toBe(
+      "Forward 10 seconds",
+    );
 
     // Press OK (ENTER) -> seeks exactly +10s (never 20s)
     press(KEY.ENTER);
