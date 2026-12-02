@@ -110,6 +110,9 @@
   --hover-accent: var(--focus);
   --hover-text: var(--on-focus);
   --hover-bg: var(--accent-wash);
+  --hover-overlay-bg: rgba(76, 141, 255, 0.28);
+  --hover-overlay-border: rgba(125, 180, 255, 0.58);
+  --control-surface: rgba(255, 255, 255, 0.11);
   --danger: #ff6b6b;
   /* A channel that will not play is a disappointment rather than a danger, and One UI reserves
      red for rejecting something. Amber says "not right" without saying "stop". */
@@ -275,6 +278,9 @@ html[data-theme="reely"] {
   --hover-accent: #5eead4;
   --hover-text: #0b0a14;
   --hover-bg: rgba(94, 234, 212, 0.22);
+  --hover-overlay-bg: rgba(94, 234, 212, 0.26);
+  --hover-overlay-border: rgba(94, 234, 212, 0.58);
+  --control-surface: rgba(230, 250, 255, 0.10);
   --danger: #ff6b8a;
   --warn: #ffc53d;
   --warn-dim: rgba(255, 197, 61, 0.18);
@@ -347,6 +353,9 @@ html[data-theme="reely-magenta"] {
   --hover-accent: #ff4e33;
   --hover-text: #0b0a14;
   --hover-bg: rgba(255, 42, 122, 0.20);
+  --hover-overlay-bg: rgba(255, 78, 51, 0.26);
+  --hover-overlay-border: rgba(255, 78, 51, 0.58);
+  --control-surface: rgba(230, 250, 255, 0.10);
   --danger: #ff6b8a;
   --warn: #ffc53d;
   --warn-dim: rgba(255, 197, 61, 0.18);

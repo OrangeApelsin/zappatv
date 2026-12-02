@@ -4,7 +4,7 @@ import { KEY, useRemote } from "../hooks/useRemote";
 import { useScrollWindow } from "../hooks/useScrollWindow";
 import { CATALOG_PHASE_LABELS } from "../services/catalogProgress";
 import { catalogPaint } from "../services/catalogTiming";
-import { titleLetter } from "../services/catalogTitle";
+import { compareTitleKeys, titleKey, titleLetter } from "../services/catalogTitle";
 import {
   POSTER_GAP,
   POSTER_HEIGHT,
@@ -43,6 +43,7 @@ export interface VodViewProps {
 }
 
 const ALPHABET = [
+  "#",
   "A",
   "B",
   "C",
@@ -69,7 +70,6 @@ const ALPHABET = [
   "X",
   "Y",
   "Z",
-  "#",
 ];
 
 const COLUMNS = VOD_COLUMNS;
@@ -110,7 +110,7 @@ function sortFallbackItems(
 ): ShapedVodItem[] {
   const opt = SORT_OPTIONS.find((o) => o.mode === mode) ?? SORT_OPTIONS[0];
   const copy = items.slice().sort((a, b) => {
-    if (mode === "name") return a.name.localeCompare(b.name);
+    if (mode === "name") return compareTitleKeys(titleKey(a.name), titleKey(b.name));
     if (mode === "added") return (b.added || 0) - (a.added || 0) || (a.num ?? 0) - (b.num ?? 0);
     if (mode === "year") return (Number(b.year) || 0) - (Number(a.year) || 0);
     return (Number(b.rating) || 0) - (Number(a.rating) || 0);

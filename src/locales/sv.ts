@@ -122,6 +122,7 @@ export default {
   "common.stayHere": "Stanna här",
   "common.on": "På",
   "common.off": "Av",
+  "common.none": "Ingen",
   "common.play": "Spela",
   "common.playPause": "Spela eller pausa",
   "common.up": "Upp",

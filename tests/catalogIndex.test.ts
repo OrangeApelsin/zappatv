@@ -104,26 +104,26 @@ test("default title order and A-Z buckets agree for accents, punctuation, number
   await owner.finish(catalogController().signal);
   const ordered = owner.query();
   expect(ordered.map((item) => item.name)).toEqual([
+    "123",
+    "العربية",
     '"Åland"',
     "Alpha",
     "Äpple",
     "beta",
     "Örebro",
     "Zulu",
-    "123",
-    "العربية",
   ]);
-  expect(owner.letterIndex(ordered, "A")).toBe(0);
-  expect(owner.letterIndex(ordered, "O")).toBe(4);
-  expect(owner.letterIndex(ordered, "#")).toBe(6);
+  expect(owner.letterIndex(ordered, "#")).toBe(0);
+  expect(owner.letterIndex(ordered, "A")).toBe(2);
+  expect(owner.letterIndex(ordered, "O")).toBe(6);
   expect(owner.letterIndex(ordered, "X")).toBe(-1);
   const subset = ordered.filter((item) => item.name !== "Alpha");
-  expect(owner.letterIndex(subset, "B")).toBe(2);
+  expect(owner.letterIndex(subset, "B")).toBe(4);
   expect(owner.query("a").map((item) => item.name)).toEqual([
+    "العربية",
     '"Åland"',
     "Äpple",
     "beta",
-    "العربية",
   ]);
 });
 

@@ -359,6 +359,7 @@ export default function App() {
   const [panelGuideIndex, setPanelGuideIndex] = useState(0);
   const [osdActive, setOsdActive] = useState(false);
   const [osdCursor, setOsdCursor] = useState(0);
+  const [osdChoiceLocked, setOsdChoiceLocked] = useState(false);
   const [vodRow, setVodRow] = useState<"scrubber" | "transport" | "pills">("transport");
   const [vodIndex, setVodIndex] = useState(2);
   const [scrubPreview, setScrubPreview] = useState<number | null>(null);
@@ -1808,21 +1809,31 @@ export default function App() {
   const bannerCanRestart = Boolean(bannerGuide?.current?.target);
   const osdPillCount = current?.mode === "finite" || bannerCanRestart ? 4 : 3;
 
-  const activateOsdPill = useCallback(
-    (pillIndex: number) => {
+  const stepOsdChoice = useCallback(
+    (pillIndex: 0 | 1, delta: -1 | 1) => {
       if (pillIndex === 0) {
         const tracks = tuner.audioTracks;
         if (!tracks.length) return;
-        const currentPos = tracks.findIndex((track) => track.index === tuner.currentAudioTrack);
-        const nextTrack = tracks[(currentPos + 1) % tracks.length];
+        const currentPos = Math.max(
+          0,
+          tracks.findIndex((track) => track.index === tuner.currentAudioTrack),
+        );
+        const nextTrack = tracks[(currentPos + delta + tracks.length) % tracks.length];
         if (nextTrack) tuner.setAudioTrack(nextTrack.index);
         return;
       }
-      if (pillIndex === 1) {
-        const options = [-1, ...tuner.subtitleTracks.map((track) => track.index)];
-        const currentPos = options.indexOf(tuner.currentSubtitleTrack);
-        const nextSub = options[(currentPos + 1) % options.length] ?? -1;
-        tuner.setSubtitleTrack(nextSub);
+      const options = [-1, ...tuner.subtitleTracks.map((track) => track.index)];
+      const currentPos = Math.max(0, options.indexOf(tuner.currentSubtitleTrack));
+      const nextSub = options[(currentPos + delta + options.length) % options.length] ?? -1;
+      tuner.setSubtitleTrack(nextSub);
+    },
+    [tuner],
+  );
+
+  const activateOsdPill = useCallback(
+    (pillIndex: number) => {
+      if (pillIndex === 0 || pillIndex === 1) {
+        stepOsdChoice(pillIndex, 1);
         return;
       }
       if (pillIndex === 2) {
@@ -2653,12 +2664,15 @@ export default function App() {
     const selection = finiteSelection.current;
     if (selection?.kind === "episode") {
       const ep = selection.item;
-      const seriesDetail = useLibrary.getState().seriesDetails[ep.seriesKey]?.value;
+      const libState = useLibrary.getState();
+      const seriesDetail = libState.seriesDetails[ep.seriesKey]?.value;
       const seriesItem = (library.searchItems.series.items as XtreamSeries[]).find(
         (item) => item.key === ep.seriesKey,
       );
+      const shapedSeries = libState.seriesItems.find((item) => item.key === ep.seriesKey);
       return {
-        seriesTitle: seriesDetail?.name ?? seriesItem?.name,
+        seriesTitle: seriesDetail?.name ?? seriesItem?.name ?? shapedSeries?.name,
+        seriesPoster: seriesDetail?.logo || seriesItem?.logo || shapedSeries?.logo,
         seasonNum: ep.season,
         episodeNum: ep.number,
         episodeTitle: ep.name,
@@ -2980,7 +2994,12 @@ export default function App() {
           return;
         }
         if (vodRow === "pills") {
-          activateOsdPill(vodIndex);
+          if (vodIndex === 0 || vodIndex === 1) {
+            setOsdChoiceLocked((locked) => !locked);
+          } else {
+            setOsdChoiceLocked(false);
+            activateOsdPill(vodIndex);
+          }
           chrome.raiseBanner();
           return;
         }
@@ -3000,7 +3019,12 @@ export default function App() {
       return;
     }
     if (osdActive && chrome.banner) {
-      activateOsdPill(osdCursor);
+      if (osdCursor === 0 || osdCursor === 1) {
+        setOsdChoiceLocked((locked) => !locked);
+      } else {
+        setOsdChoiceLocked(false);
+        activateOsdPill(osdCursor);
+      }
       chrome.raiseBanner();
       return;
     }
@@ -3489,6 +3513,7 @@ export default function App() {
          */
         if (current?.mode === "finite") {
           if (code === KEY.UP) {
+            setOsdChoiceLocked(false);
             clearSeekPreview();
             if (!osdActive || !chrome.banner) {
               setOsdActive(true);
@@ -3512,6 +3537,7 @@ export default function App() {
             return;
           }
           if (code === KEY.DOWN) {
+            setOsdChoiceLocked(false);
             clearSeekPreview();
             if (!osdActive || !chrome.banner) {
               setOsdActive(true);
@@ -3542,11 +3568,13 @@ export default function App() {
            */
           const inverted = settings.zappingDirection === "inverted";
           if (code === KEY.UP) {
+            setOsdChoiceLocked(false);
             setOsdActive(false);
             tuner.step(inverted ? -1 : 1);
             return;
           }
           if (code === KEY.DOWN) {
+            setOsdChoiceLocked(false);
             setOsdActive(false);
             tuner.step(inverted ? 1 : -1);
             return;
@@ -3583,6 +3611,12 @@ export default function App() {
                 return;
               }
               if (vodRow === "pills") {
+                if (osdChoiceLocked && (vodIndex === 0 || vodIndex === 1)) {
+                  stepOsdChoice(vodIndex, 1);
+                  chrome.raiseBanner();
+                  return;
+                }
+                setOsdChoiceLocked(false);
                 setVodIndex((i) => Math.min(3, i + 1));
                 chrome.raiseBanner();
                 return;
@@ -3598,22 +3632,31 @@ export default function App() {
               return;
             }
             if (!chrome.showing) {
+              setOsdChoiceLocked(false);
               setOsdActive(true);
               setOsdCursor(0);
               chrome.raiseBanner();
               return;
             }
             if (!osdActive) {
+              setOsdChoiceLocked(false);
               setOsdActive(true);
               setOsdCursor(0);
               chrome.raiseBanner();
               return;
             }
+            if (osdChoiceLocked && (osdCursor === 0 || osdCursor === 1)) {
+              stepOsdChoice(osdCursor, 1);
+              chrome.raiseBanner();
+              return;
+            }
             if (osdCursor < osdPillCount - 1) {
+              setOsdChoiceLocked(false);
               setOsdCursor((c) => c + 1);
               chrome.raiseBanner();
               return;
             }
+            setOsdChoiceLocked(false);
             setOsdActive(false);
             chrome.clear();
             return;
@@ -3634,17 +3677,30 @@ export default function App() {
                 return;
               }
               if (vodRow === "pills") {
+                if (osdChoiceLocked && (vodIndex === 0 || vodIndex === 1)) {
+                  stepOsdChoice(vodIndex, -1);
+                  chrome.raiseBanner();
+                  return;
+                }
+                setOsdChoiceLocked(false);
                 setVodIndex((i) => Math.max(0, i - 1));
                 chrome.raiseBanner();
                 return;
               }
               return;
             }
+            if (osdActive && chrome.banner && osdChoiceLocked && (osdCursor === 0 || osdCursor === 1)) {
+              stepOsdChoice(osdCursor, -1);
+              chrome.raiseBanner();
+              return;
+            }
             if (osdActive && chrome.banner && osdCursor > 0) {
+              setOsdChoiceLocked(false);
               setOsdCursor((c) => c - 1);
               chrome.raiseBanner();
               return;
             }
+            setOsdChoiceLocked(false);
             setOsdActive(false);
             revealPanel();
             return;
@@ -3686,6 +3742,12 @@ export default function App() {
               chrome.raiseBanner();
               return;
             }
+            if (osdActive && chrome.banner && osdChoiceLocked) {
+              setOsdChoiceLocked(false);
+              chrome.raiseBanner();
+              return;
+            }
+            setOsdChoiceLocked(false);
             setOsdActive(false);
             if (chrome.showing) {
               chrome.clear();
@@ -4130,8 +4192,10 @@ export default function App() {
       retryGuide,
       osdActive,
       osdCursor,
+      osdChoiceLocked,
       osdPillCount,
       activateOsdPill,
+      stepOsdChoice,
       inlineStart,
       inlineEnd,
       gridMode,
@@ -4413,6 +4477,7 @@ export default function App() {
     () => ({
       active: osdActive,
       cursor: osdCursor,
+      choiceLocked: osdChoiceLocked,
       audioTracks: tuner.audioTracks,
       currentAudioTrack: tuner.currentAudioTrack,
       subtitleTracks: tuner.subtitleTracks,
@@ -4422,10 +4487,24 @@ export default function App() {
       onSelectPill: (pillIndex: number) => {
         setOsdActive(true);
         setOsdCursor(pillIndex);
+        if (pillIndex !== 0 && pillIndex !== 1) setOsdChoiceLocked(false);
         chrome.raiseBanner();
       },
       onActivatePill: (pillIndex: number) => {
+        setOsdChoiceLocked(false);
         activateOsdPill(pillIndex);
+        chrome.raiseBanner();
+      },
+      onStepChoice: (pillIndex: 0 | 1, delta: -1 | 1) => {
+        setOsdActive(true);
+        setOsdCursor(pillIndex);
+        stepOsdChoice(pillIndex, delta);
+        chrome.raiseBanner();
+      },
+      onToggleChoiceLock: (pillIndex: 0 | 1) => {
+        setOsdActive(true);
+        setOsdCursor(pillIndex);
+        setOsdChoiceLocked((locked) => !locked);
         chrome.raiseBanner();
       },
     }),
@@ -4434,8 +4513,10 @@ export default function App() {
       bannerCanRestart,
       chrome.raiseBanner,
       osdActive,
+      osdChoiceLocked,
       osdCursor,
       settings.aspectId,
+      stepOsdChoice,
       tuner.audioTracks,
       tuner.currentAudioTrack,
       tuner.currentSubtitleTrack,
@@ -4546,6 +4627,7 @@ export default function App() {
             osdActive={osdActive}
             activeRow={vodRow}
             rowIndex={vodIndex}
+            choiceLocked={osdChoiceLocked}
             audioTracks={tuner.audioTracks}
             currentAudioTrack={tuner.currentAudioTrack}
             subtitleTracks={tuner.subtitleTracks}
@@ -4573,6 +4655,18 @@ export default function App() {
             onSettings={openSettings}
             onSetAudioTrack={(index) => tuner.setAudioTrack(index)}
             onSetSubtitleTrack={(index) => tuner.setSubtitleTrack(index)}
+            onStepChoice={(idx, delta) => {
+              setVodRow("pills");
+              setVodIndex(idx);
+              stepOsdChoice(idx, delta);
+              chrome.raiseBanner();
+            }}
+            onToggleChoiceLock={(idx) => {
+              setVodRow("pills");
+              setVodIndex(idx);
+              setOsdChoiceLocked((locked) => !locked);
+              chrome.raiseBanner();
+            }}
             onCycleAspect={() => activateOsdPill(2)}
             onOpenEpisodes={() => openPanel()}
             onSelectControl={(row, idx) => {

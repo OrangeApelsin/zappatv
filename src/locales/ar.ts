@@ -122,6 +122,7 @@ export default {
   "common.stayHere": "البقاء هنا",
   "common.on": "تشغيل",
   "common.off": "إيقاف",
+  "common.none": "بلا",
   "common.play": "تشغيل",
   "common.playPause": "تشغيل أو إيقاف مؤقت",
   "common.up": "أعلى",

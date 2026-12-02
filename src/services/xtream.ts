@@ -514,9 +514,43 @@ const detailRecord = (payload: unknown, field: string): Record<string, unknown> 
 const durationSeconds = (value: Record<string, unknown>): number | undefined => {
   const seconds = integer(value.duration_secs);
   if (seconds !== undefined) return seconds;
+  const minutes = integer(value.runtime_minutes) ?? integer(value.runtime);
+  if (minutes !== undefined && minutes > 0) return minutes * 60;
   const parts = text(value.duration).split(":").map(Number);
   if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) return undefined;
   return parts[0] * 3600 + parts[1] * 60 + parts[2];
+};
+
+const nameList = (value: unknown): string => {
+  if (typeof value === "string") return value.trim();
+  if (!Array.isArray(value)) return "";
+  const names: string[] = [];
+  for (const entry of value) {
+    if (typeof entry === "string") {
+      const trimmed = entry.trim();
+      if (trimmed) names.push(trimmed);
+    } else if (isRecord(entry)) {
+      const trimmed = text(entry.name).trim();
+      if (trimmed) names.push(trimmed);
+    }
+  }
+  return names.join(", ");
+};
+
+const crewDirectors = (value: unknown): string => {
+  if (!Array.isArray(value)) return "";
+  const names: string[] = [];
+  for (const entry of value) {
+    if (
+      isRecord(entry) &&
+      text(entry.job).trim().toLowerCase() === "director" &&
+      text(entry.name).trim()
+    ) {
+      const name = text(entry.name).trim();
+      if (!names.includes(name)) names.push(name);
+    }
+  }
+  return names.join(", ");
 };
 
 const firstAddress = (value: unknown, base: string): string => {
@@ -544,29 +578,38 @@ export async function loadXtreamMovieDetail(
   signal?: AbortSignal,
 ): Promise<XtreamMovieDetail> {
   const payload = await api(session, "get_vod_info", { vod_id: streamId }, signal);
+  const root = isRecord(payload) ? payload : {};
   const info = detailRecord(payload, "info");
   const movie = detailRecord(payload, "movie_data");
-  const duration = durationSeconds(info) ?? durationSeconds(movie);
+  const duration = durationSeconds(info) ?? durationSeconds(movie) ?? durationSeconds(root);
   const releaseDate =
     text(info.releasedate) ||
     text(info.releaseDate) ||
     text(info.release_date) ||
     text(movie.releasedate) ||
-    text(movie.release_date);
+    text(movie.release_date) ||
+    text(root.releasedate) ||
+    text(root.release_date);
   const backdrop = firstAddress(
-    info.backdrop_path ?? info.backdrop ?? info.cover_big ?? movie.backdrop_path,
+    info.backdrop_path ?? info.backdrop ?? info.cover_big ?? movie.backdrop_path ?? root.backdrop_path,
     session.streamOrigin,
   );
-  const country = text(info.country) || text(movie.country);
+  const country = text(info.country) || text(movie.country) || text(root.country);
   const age =
     text(info.age) ||
     text(info.mpaa_rating) ||
     text(info.mpaa) ||
     text(movie.age) ||
-    text(movie.mpaa_rating);
-  const tmdbId = text(info.tmdb_id) || text(info.tmdb) || text(movie.tmdb_id);
+    text(movie.mpaa_rating) ||
+    text(root.age) ||
+    text(root.mpaa_rating);
+  const tmdbId =
+    text(info.tmdb_id) || text(info.tmdb) || text(movie.tmdb_id) || text(root.tmdb_id);
   const youtubeTrailer =
-    text(info.youtube_trailer) || text(info.trailer) || text(movie.youtube_trailer);
+    text(info.youtube_trailer) ||
+    text(info.trailer) ||
+    text(movie.youtube_trailer) ||
+    text(root.youtube_trailer);
   const video = isRecord(info.video) ? info.video : isRecord(movie.video) ? movie.video : {};
   const audio = isRecord(info.audio) ? info.audio : isRecord(movie.audio) ? movie.audio : {};
   const videoCodec = text(video.codec_name).toUpperCase();
@@ -584,28 +627,46 @@ export async function loadXtreamMovieDetail(
     key: itemKey(playlistId, "movie", streamId),
     streamId,
     categoryKey: `movie:${text(movie.category_id)}`,
-    name: text(info.name) || text(movie.name),
+    name: text(info.name) || text(movie.name) || text(root.name),
     logo: address(
-      info.movie_image || info.cover_big || movie.stream_icon,
+      info.movie_image || info.cover_big || movie.stream_icon || root.movie_image || root.cover,
       session.streamOrigin,
     ),
-    extension: text(movie.container_extension),
-    year: text(movie.year) || text(info.year) || releaseDate.slice(0, 4),
-    rating: formatXtreamRating(info.rating) || text(movie.rating),
+    extension: text(movie.container_extension) || text(root.container_extension),
+    year: text(movie.year) || text(info.year) || text(root.year) || releaseDate.slice(0, 4),
+    rating: formatXtreamRating(info.rating) || text(movie.rating) || formatXtreamRating(root.rating),
     plot:
       text(info.plot) ||
       text(info.description) ||
       text(info.overview) ||
       text(movie.plot) ||
-      text(movie.description),
+      text(movie.description) ||
+      text(movie.overview) ||
+      text(root.plot) ||
+      text(root.overview),
     cast:
-      text(info.cast) ||
-      text(info.actors) ||
-      text(info.stars) ||
-      text(movie.cast) ||
-      text(movie.actors),
-    director: text(info.director) || text(movie.director),
-    genre: text(info.genre) || text(movie.genre) || text(movie.category_name),
+      nameList(info.cast) ||
+      nameList(info.actors) ||
+      nameList(info.stars) ||
+      nameList(movie.cast) ||
+      nameList(movie.actors) ||
+      nameList(root.cast) ||
+      nameList(root.actors),
+    director:
+      nameList(info.director) ||
+      crewDirectors(info.crew) ||
+      nameList(movie.director) ||
+      crewDirectors(movie.crew) ||
+      nameList(root.director) ||
+      crewDirectors(root.crew),
+    genre:
+      nameList(info.genre) ||
+      nameList(info.genres) ||
+      nameList(movie.genre) ||
+      nameList(movie.genres) ||
+      text(movie.category_name) ||
+      nameList(root.genre) ||
+      nameList(root.genres),
     releaseDate,
     ...(duration !== undefined ? { durationSeconds: duration } : {}),
     ...(country ? { country } : {}),

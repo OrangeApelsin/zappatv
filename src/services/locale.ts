@@ -131,6 +131,7 @@ const ENGLISH = {
   "common.stayHere": "Stay here",
   "common.on": "On",
   "common.off": "Off",
+  "common.none": "None",
   "common.play": "Play",
   "common.playPause": "Play or pause",
   "common.up": "Up",

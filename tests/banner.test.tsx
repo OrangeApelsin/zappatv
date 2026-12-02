@@ -370,7 +370,7 @@ test("pressing Right while watching focuses OSD controls and cycles Aspect Ratio
   press(KEY.RIGHT);
   assert.equal(document.querySelector(".pb-pill.focused")?.textContent, "Audio: Default");
   press(KEY.RIGHT);
-  assert.equal(document.querySelector(".pb-pill.focused")?.textContent, "Subtitles: Automatic");
+  assert.equal(document.querySelector(".pb-pill.focused")?.textContent, "Subtitles: None");
   press(KEY.RIGHT);
   assert.equal(document.querySelector(".pb-pill.focused")?.textContent, "Aspect: Original");
 
