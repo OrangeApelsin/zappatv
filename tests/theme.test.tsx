@@ -79,13 +79,34 @@ describe("Theme-Driven Colorful Icons (TICKET-2610)", () => {
   });
 });
 
-describe("Flat Button & Control Styling Across Non-Home Screens (TICKET-2615)", () => {
+describe("Muted Hover/Focus Overlay Control System (TICKET-2615 / TICKET-2616)", () => {
+  const tokensCss = readFileSync("src/styles/tokens.css", "utf8");
   const appCss = readFileSync("src/styles/app.css", "utf8");
 
-  test("flattens non-Home buttons, steppers, pickers, and tabs while excluding .home-btn and Home panels", () => {
+  test("defines muted hover overlay tokens and control surface across all three themes", () => {
+    expect(tokensCss.match(/--hover-overlay-bg:/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(tokensCss.match(/--hover-overlay-border:/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(tokensCss.match(/--control-surface:/g)?.length).toBeGreaterThanOrEqual(3);
+  });
+
+  test("applies muted focus/hover overlay app-wide while keeping light resting surfaces on OSD pills, VOD top row, and Settings switches, and arrow-only focus on Choice steppers", () => {
     expect(appCss).toContain(".btn:not(.home-btn):not(.home-header-btn)");
     expect(appCss).toContain(".choice-stepper,");
     expect(appCss).toContain(".option-picker-current,");
-    expect(appCss).toContain("text-shadow: 0 0 14px var(--focus-ring);");
+    expect(appCss).toContain("background: var(--hover-overlay-bg);");
+    expect(appCss).toContain("border-color: var(--hover-overlay-border);");
+    expect(appCss).toMatch(/\.switch\s*\{[^}]*background:\s*var\(--control-surface\);/);
+    expect(appCss).toMatch(/\.vod-tab\s*\{[^}]*background:\s*var\(--control-surface\);/);
+    expect(appCss).toMatch(/\.pb-pill\s*\{[^}]*background:\s*var\(--control-surface\);/);
+    expect(appCss).toMatch(
+      /\.choice-stepper:focus,\s*[\s\S]*?background:\s*transparent;\s*border-color:\s*transparent;/,
+    );
+    expect(appCss).toMatch(
+      /\.choice-stepper:focus \.choice-stepper-arrow,[\s\S]*?color:\s*var\(--hover-accent,\s*var\(--focus\)\);/,
+    );
+    expect(appCss).toMatch(/\.vod-movie-card\s*\{[^}]*background-color:\s*var\(--over-video\);/);
+    expect(appCss).toMatch(/\.vod-movie-card\s*\{[^}]*backdrop-filter:\s*blur\(16px\);/);
+    expect(appCss).toMatch(/\.dialog-actions \.btn,\s*\.dialog-actions \.btn\.tonal,\s*\.episode-resume-modal \.btn,\s*\.episode-resume-modal \.btn\.tonal\s*\{[^}]*background:\s*var\(--control-surface\);/);
+    expect(appCss).toMatch(/\.sr-actions button\s*\{[^}]*background:\s*var\(--control-surface\);/);
   });
 });

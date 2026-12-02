@@ -27,10 +27,8 @@ export function UpNextPrompt({
   onCancel,
 }: UpNextPromptProps) {
   const { t } = useLocale();
-  const [focus, setFocus] = useState<"play" | "cancel">("play");
   const [animated, setAnimated] = useState(false);
   const playBtnRef = useRef<HTMLButtonElement>(null);
-  const cancelBtnRef = useRef<HTMLButtonElement>(null);
 
   const initialSecRef = useRef(seconds > 0 ? seconds : 10);
 
@@ -42,32 +40,17 @@ export function UpNextPrompt({
     return () => cancelAnimationFrame(handle);
   }, []);
 
-  // Auto-focus the thumbnail/Play Now button when card appears
+  // Auto-focus the standalone thumbnail button when prompt appears
   useEffect(() => {
     playBtnRef.current?.focus();
   }, []);
 
   const handleRemote = useCallback(
     (code: number, event: KeyboardEvent) => {
-      if (code === KEY.LEFT || code === KEY.RIGHT) {
-        event.preventDefault();
-        event.stopPropagation();
-        setFocus((prev) => {
-          const next = prev === "play" ? "cancel" : "play";
-          if (next === "play") playBtnRef.current?.focus();
-          else cancelBtnRef.current?.focus();
-          return next;
-        });
-        return;
-      }
       if (code === KEY.ENTER) {
         event.preventDefault();
         event.stopPropagation();
-        if (focus === "cancel") {
-          onCancel();
-        } else {
-          onPlayNow();
-        }
+        onPlayNow();
         return;
       }
       if (code === KEY.BACK || code === KEY.ESC) {
@@ -77,7 +60,7 @@ export function UpNextPrompt({
         return;
       }
     },
-    [focus, onCancel, onPlayNow],
+    [onCancel, onPlayNow],
   );
 
   useRemote(handleRemote);
@@ -97,15 +80,13 @@ export function UpNextPrompt({
       role="dialog"
       aria-labelledby="up-next-title"
     >
-      {/* 1. Thumbnail + Progress Ring Button */}
       <button
         id="playNowBtn"
         ref={playBtnRef}
         type="button"
-        className={`up-next-play-btn ${focus === "play" ? "focused" : ""}`}
+        className="up-next-play-btn focused"
         onClick={onPlayNow}
         onMouseEnter={() => {
-          setFocus("play");
           playBtnRef.current?.focus();
         }}
         aria-label={`${t("vod.playNow")} (${seconds}s)`}
@@ -118,67 +99,53 @@ export function UpNextPrompt({
           </div>
         )}
         <div className="up-next-scrim">
-          <svg
-            className="up-next-ring"
-            width="44"
-            height="44"
-            viewBox="0 0 56 56"
-            aria-hidden="true"
-          >
-            <circle
-              className="up-next-track"
-              cx="28"
-              cy="28"
-              r="24"
-              strokeWidth="3.5"
-              fill="none"
-            />
-            <circle
-              className="up-next-progress"
-              cx="28"
-              cy="28"
-              r="24"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-              fill="none"
-              style={{
-                strokeDasharray: CIRCUMFERENCE,
-                strokeDashoffset: offset,
-                transition: animated ? "stroke-dashoffset 1s linear" : "none",
-              }}
-            />
-          </svg>
-          <span className="up-next-seconds">{seconds}s</span>
+          <div className="up-next-ring-wrap">
+            <svg
+              className="up-next-ring"
+              width="52"
+              height="52"
+              viewBox="0 0 56 56"
+              aria-hidden="true"
+            >
+              <circle
+                className="up-next-track"
+                cx="28"
+                cy="28"
+                r="24"
+                strokeWidth="3.5"
+                fill="none"
+              />
+              <circle
+                className="up-next-progress"
+                cx="28"
+                cy="28"
+                r="24"
+                strokeWidth="3.5"
+                strokeLinecap="round"
+                fill="none"
+                style={{
+                  strokeDasharray: CIRCUMFERENCE,
+                  strokeDashoffset: offset,
+                  transition: animated ? "stroke-dashoffset 1s linear" : "none",
+                }}
+              />
+            </svg>
+            <span className="up-next-seconds">{seconds}s</span>
+          </div>
+          <div className="up-next-meta">
+            <div className="up-next-meta-line">
+              <span className="up-next-eyebrow">{t("vod.upNext")}</span>
+              {hasEpMeta && (
+                <span className="up-next-ep-meta">
+                  S{season} E{episode}
+                </span>
+              )}
+            </div>
+            <div id="up-next-title" className="up-next-video-title up-next-ep-name">
+              {title}
+            </div>
+          </div>
         </div>
-      </button>
-
-      {/* 2. Metadata Column */}
-      <div className="up-next-meta">
-        <span className="up-next-eyebrow">{t("vod.upNext")}</span>
-        {hasEpMeta && (
-          <span className="up-next-ep-meta">
-            S{season} E{episode}
-          </span>
-        )}
-        <div id="up-next-title" className="up-next-video-title up-next-ep-name">
-          {title}
-        </div>
-      </div>
-
-      {/* 3. Dismiss / Cancel Button */}
-      <button
-        id="cancelNextBtn"
-        ref={cancelBtnRef}
-        type="button"
-        className={`up-next-cancel-btn ${focus === "cancel" ? "focused" : ""}`}
-        onClick={onCancel}
-        onMouseEnter={() => {
-          setFocus("cancel");
-          cancelBtnRef.current?.focus();
-        }}
-        aria-label={t("common.cancel")}
-      >
-        <Icon name="close" />
       </button>
     </div>
   );

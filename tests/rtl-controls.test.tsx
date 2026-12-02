@@ -30,9 +30,9 @@ test("playback information follows the reading edge", () => {
 
 test("a focused off switch keeps its track and knob visible", () => {
   expect(styles).toMatch(
-    /\.switch:focus:not\(\.on\) \.switch-track \{[^}]*background: rgba\(16, 16, 19, 0\.14\);/,
+    /\.switch:focus:not\(\.on\) \.switch-track[\s\S]*?background: rgba\(255, 255, 255, 0\.26\);/,
   );
   expect(styles).toMatch(
-    /\.switch:focus:not\(\.on\) \.switch-knob \{[^}]*background: rgba\(16, 16, 19, 0\.62\);/,
+    /\.switch:focus:not\(\.on\) \.switch-knob[\s\S]*?background: #ffffff;/,
   );
 });

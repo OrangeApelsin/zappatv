@@ -125,20 +125,87 @@ describe("VodPlaybackBanner Component (TICKET-806)", () => {
     expect(container.querySelector(".pb-group")?.textContent).toBe("Sci-Fi");
     expect(container.querySelector(".pb-quality")?.textContent).toBe("HD");
 
-    // Transport buttons
+    // Poster left of title and no KeyGuide hints row
+    expect(container.querySelector(".vod-osd-poster")).toBeTruthy();
+    expect(container.querySelector(".pb-hints")).toBeNull();
+
+    // Icon-only transport buttons with unified right-hand description
     const transportBtns = container.querySelectorAll(".vod-btn");
     expect(transportBtns.length).toBe(7);
-    expect(transportBtns[6].textContent).toBe("Settings");
-    expect(transportBtns[2].textContent).toContain("Pause");
+    expect(transportBtns[6].textContent).toBe("");
+    expect(transportBtns[6].getAttribute("aria-label")).toBe("Settings");
+    expect(transportBtns[2].textContent).toBe("");
+    expect(transportBtns[2].getAttribute("aria-label")).toBe("Pause");
     expect(transportBtns[2].classList.contains("focused")).toBe(true);
+    expect(container.querySelector(".vod-transport-description")?.textContent).toBe("Pause");
 
-    // Color pills
+    // Audio & Subtitles choice steppers with arrows and "None" subtitle option
     const pills = container.querySelectorAll(".pb-pill");
     expect(pills.length).toBe(4);
+    expect(pills[0].classList.contains("pb-choice")).toBe(true);
+    expect(pills[0].querySelectorAll(".choice-stepper-arrow").length).toBe(2);
     expect(pills[0].textContent).toContain("Audio:");
-    expect(pills[1].textContent).toContain("Subtitles:");
+    expect(pills[1].classList.contains("pb-choice")).toBe(true);
+    expect(pills[1].querySelectorAll(".choice-stepper-arrow").length).toBe(2);
+    expect(pills[1].textContent).toContain("Subtitles: None");
     expect(pills[2].textContent).toContain("Aspect:");
     expect(pills[3].textContent).toContain("Play from start");
+  });
+
+  test("Audio and Subtitles OSD choices step via arrows and toggle lock on button press instead of stepping", () => {
+    const onSetSubtitleTrack = vi.fn();
+    const onToggleChoiceLock = vi.fn();
+    const { container } = render(
+      <VodPlaybackBanner
+        target={movieTarget}
+        elapsed={120}
+        duration={7200}
+        osdActive={true}
+        activeRow="pills"
+        rowIndex={1}
+        choiceLocked={true}
+        subtitleTracks={[
+          { index: 1, language: "en", format: "SRT", label: "English" },
+          { index: 2, language: "sv", format: "SRT", label: "Swedish" },
+        ]}
+        currentSubtitleTrack={-1}
+        onSetSubtitleTrack={onSetSubtitleTrack}
+        onToggleChoiceLock={onToggleChoiceLock}
+      />,
+    );
+
+    const subChoice = container.querySelectorAll(".pb-pill")[1] as HTMLButtonElement;
+    expect(subChoice.classList.contains("locked")).toBe(true);
+    expect(subChoice.textContent).toBe("Subtitles: None");
+
+    // Clicking button body toggles choice lock, does NOT step track
+    fireEvent.click(subChoice);
+    expect(onToggleChoiceLock).toHaveBeenCalledWith(1);
+    expect(onSetSubtitleTrack).not.toHaveBeenCalled();
+
+    // Clicking next arrow steps to track 1, prev arrow wraps to track 2
+    const nextArrow = subChoice.querySelector(".choice-stepper-arrow.next") as HTMLElement;
+    const prevArrow = subChoice.querySelector(".choice-stepper-arrow.prev") as HTMLElement;
+    fireEvent.click(nextArrow);
+    expect(onSetSubtitleTrack).toHaveBeenLastCalledWith(1);
+    fireEvent.click(prevArrow);
+    expect(onSetSubtitleTrack).toHaveBeenLastCalledWith(2);
+  });
+
+  test("clears unified transport description when focus is not on transport row", () => {
+    const { container } = render(
+      <VodPlaybackBanner
+        target={movieTarget}
+        elapsed={120}
+        duration={7200}
+        paused={false}
+        osdActive={true}
+        activeRow="pills"
+        rowIndex={0}
+      />,
+    );
+
+    expect(container.querySelector(".vod-transport-description")?.textContent).toBe("");
   });
 
   test("renders series episode badge, resolution icon badge, and series label on pill 4", () => {

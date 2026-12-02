@@ -21,7 +21,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("UpNextPrompt renders next episode details and triggers actions", () => {
+test("UpNextPrompt renders standalone thumbnail with episode details and triggers actions", () => {
   const onPlayNow = vi.fn();
   const onCancel = vi.fn();
 
@@ -39,17 +39,17 @@ test("UpNextPrompt renders next episode details and triggers actions", () => {
   expect(screen.getByText("S2 E4")).toBeDefined();
   expect(screen.getByText("The Great Escape")).toBeDefined();
   expect(screen.getByText(/10s/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: /Cancel/i })).toBeNull();
 
   const playBtn = screen.getByRole("button", { name: /Play Now/i });
   fireEvent.click(playBtn);
   expect(onPlayNow).toHaveBeenCalledTimes(1);
 
-  const cancelBtn = screen.getByRole("button", { name: /Cancel/i });
-  fireEvent.click(cancelBtn);
+  press(KEY.BACK);
   expect(onCancel).toHaveBeenCalledTimes(1);
 });
 
-test("TICKET-2308: Minimalist Up Next card renders #upNextCard, #playNowBtn with SVG circular progress ring, #cancelNextBtn, and handles D-pad focus", () => {
+test("TICKET-2616: Standalone Up Next thumbnail renders #playNowBtn with ring overlay and title, without cancel icon", () => {
   const onPlayNow = vi.fn();
   const onCancel = vi.fn();
 
@@ -65,10 +65,11 @@ test("TICKET-2308: Minimalist Up Next card renders #upNextCard, #playNowBtn with
     />,
   );
 
-  // 1. Structural inspection: #upNextCard, #playNowBtn, #cancelNextBtn
+  // 1. Structural inspection: #upNextCard contains only #playNowBtn (no #cancelNextBtn)
   const card = container.querySelector("#upNextCard");
   expect(card).toBeTruthy();
   expect(card?.getAttribute("role")).toBe("dialog");
+  expect(container.querySelector("#cancelNextBtn")).toBeNull();
 
   const playBtn = container.querySelector("#playNowBtn") as HTMLButtonElement | null;
   expect(playBtn).toBeTruthy();
@@ -93,39 +94,24 @@ test("TICKET-2308: Minimalist Up Next card renders #upNextCard, #playNowBtn with
   const secondsSpan = scrim?.querySelector(".up-next-seconds");
   expect(secondsSpan?.textContent).toBe("10s");
 
-  const eyebrow = card?.querySelector(".up-next-eyebrow");
+  // Metadata fits inside thumbnail scrim
+  const eyebrow = scrim?.querySelector(".up-next-eyebrow");
   expect(eyebrow?.textContent?.toUpperCase()).toContain("UP NEXT");
 
-  const epMeta = card?.querySelector(".up-next-ep-meta");
+  const epMeta = scrim?.querySelector(".up-next-ep-meta");
   expect(epMeta?.textContent).toBe("S3 E8");
 
-  const videoTitle = card?.querySelector(".up-next-video-title");
+  const videoTitle = scrim?.querySelector(".up-next-video-title");
   expect(videoTitle?.textContent).toBe("The Final Countdown");
 
-  const cancelBtn = container.querySelector("#cancelNextBtn") as HTMLButtonElement | null;
-  expect(cancelBtn).toBeTruthy();
-
-  // 2. D-pad navigation: starts on playBtn, Right moves to cancelBtn, Enter triggers onCancel
-  expect(playBtn?.classList.contains("focused")).toBe(true);
-  expect(cancelBtn?.classList.contains("focused")).toBe(false);
-
-  press(KEY.RIGHT);
-  expect(playBtn?.classList.contains("focused")).toBe(false);
-  expect(cancelBtn?.classList.contains("focused")).toBe(true);
-
-  press(KEY.ENTER);
-  expect(onCancel).toHaveBeenCalledTimes(1);
-  expect(onPlayNow).not.toHaveBeenCalled();
-
-  // Move back left to playBtn and press Enter to trigger onPlayNow
-  press(KEY.LEFT);
+  // 2. Remote handling: Enter plays immediately, Return cancels
   expect(playBtn?.classList.contains("focused")).toBe(true);
   press(KEY.ENTER);
   expect(onPlayNow).toHaveBeenCalledTimes(1);
+  expect(onCancel).not.toHaveBeenCalled();
 
-  // Press Return to cancel
   press(KEY.BACK);
-  expect(onCancel).toHaveBeenCalledTimes(2);
+  expect(onCancel).toHaveBeenCalledTimes(1);
 });
 
 
@@ -359,10 +345,10 @@ test("30s countdown triggers at 35s left, marks current episode seen, and starts
   expect(lastCall?.[3]).toBeUndefined();
 });
 
-test("UpNextPrompt doubled poster CSS dimensions (192x108)", () => {
+test("UpNextPrompt enlarged standalone thumbnail CSS dimensions (340x192)", () => {
   const css = readFileSync("src/styles/app.css", "utf8");
-  expect(css).toContain("width: 192px;");
-  expect(css).toContain("height: 108px;");
+  expect(css).toContain("width: 340px;");
+  expect(css).toContain("height: 192px;");
 });
 
 test("cross-season next episode resolution", async () => {
@@ -453,7 +439,7 @@ test("cross-season next episode resolution", async () => {
   expect(played[1]).toBe("http://provider.example/series/viewer/secret/201.mp4");
 });
 
-test("TICKET-2402: UpNextPrompt corner card renders compact structure and truncated title", () => {
+test("TICKET-2402 / TICKET-2616: UpNextPrompt renders standalone thumbnail with ring and truncated title", () => {
   const onPlayNow = vi.fn();
   const onCancel = vi.fn();
 
@@ -473,10 +459,9 @@ test("TICKET-2402: UpNextPrompt corner card renders compact structure and trunca
   const title = container.querySelector(".up-next-video-title");
   expect(title?.textContent).toContain("Very Long Episode Title");
 
-  const cancelBtn = container.querySelector("#cancelNextBtn");
-  expect(cancelBtn).toBeTruthy();
+  expect(container.querySelector("#cancelNextBtn")).toBeNull();
 
   const ring = container.querySelector(".up-next-ring");
-  expect(ring?.getAttribute("width")).toBe("44");
-  expect(ring?.getAttribute("height")).toBe("44");
+  expect(ring?.getAttribute("width")).toBe("52");
+  expect(ring?.getAttribute("height")).toBe("52");
 });

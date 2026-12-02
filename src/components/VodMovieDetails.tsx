@@ -77,8 +77,10 @@ export function VodMovieDetails({
   const detail = frame?.value
     ? {
         ...frame.value,
+        name: frame.value.name || movie.name,
         year: frame.value.year || movie.year || "",
         rating: frame.value.rating || movie.rating || "",
+        plot: frame.value.plot || movie.plot || "",
         genre: frame.value.genre || movie.genre || "",
         logo: frame.value.logo || movie.logo,
       }
