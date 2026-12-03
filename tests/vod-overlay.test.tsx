@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { KEY } from "../src/hooks/useRemote";
 import { VodPlaybackBanner } from "../src/components/VodPlaybackBanner";
+import { useSettings } from "../src/stores/settings";
 import type { PlaybackTarget } from "../src/types";
 import {
   mountApp,
@@ -139,7 +140,7 @@ describe("VodPlaybackBanner Component (TICKET-806)", () => {
     expect(transportBtns[2].classList.contains("focused")).toBe(true);
     expect(container.querySelector(".vod-transport-description")?.textContent).toBe("Pause");
 
-    // Audio & Subtitles choice steppers with arrows and "None" subtitle option
+    // Audio & Subs choice steppers with arrows and "None" subtitle option
     const pills = container.querySelectorAll(".pb-pill");
     expect(pills.length).toBe(4);
     expect(pills[0].classList.contains("pb-choice")).toBe(true);
@@ -147,7 +148,7 @@ describe("VodPlaybackBanner Component (TICKET-806)", () => {
     expect(pills[0].textContent).toContain("Audio:");
     expect(pills[1].classList.contains("pb-choice")).toBe(true);
     expect(pills[1].querySelectorAll(".choice-stepper-arrow").length).toBe(2);
-    expect(pills[1].textContent).toContain("Subtitles: None");
+    expect(pills[1].textContent).toContain("Subs: None");
     expect(pills[2].textContent).toContain("Aspect:");
     expect(pills[3].textContent).toContain("Play from start");
   });
@@ -176,7 +177,7 @@ describe("VodPlaybackBanner Component (TICKET-806)", () => {
 
     const subChoice = container.querySelectorAll(".pb-pill")[1] as HTMLButtonElement;
     expect(subChoice.classList.contains("locked")).toBe(true);
-    expect(subChoice.textContent).toBe("Subtitles: None");
+    expect(subChoice.textContent).toBe("Subs: None");
 
     // Clicking button body toggles choice lock, does NOT step track
     fireEvent.click(subChoice);
@@ -231,6 +232,24 @@ describe("VodPlaybackBanner Component (TICKET-806)", () => {
     expect(qualityBadge?.querySelector(".pb-quality-icon")).toBeTruthy();
     const pills = container.querySelectorAll(".pb-pill");
     expect(pills[3].textContent).toContain("Series");
+  });
+
+  test("renders shortened Swedish OSD pill labels (Text and Bild)", () => {
+    const prevLocale = useSettings.getState().locale;
+    useSettings.setState({ locale: "sv" });
+    try {
+      const { container } = render(
+        <VodPlaybackBanner target={seriesTarget} elapsed={60} duration={3000} />,
+      );
+      const pills = container.querySelectorAll(".pb-pill");
+      expect(pills.length).toBe(4);
+      expect(pills[0].textContent).toContain("Ljud:");
+      expect(pills[1].textContent).toContain("Text:");
+      expect(pills[2].textContent).toContain("Bild:");
+      expect(pills[3].textContent).toContain("Serier");
+    } finally {
+      useSettings.setState({ locale: prevLocale });
+    }
   });
 });
 

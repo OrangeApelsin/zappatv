@@ -335,7 +335,7 @@ test("PlaybackBanner renders EPG progress bar, archive badge, and Row 2 OSD trac
   const pills = document.querySelectorAll(".pb-pill");
   assert.equal(pills.length, 4);
   assert.equal(pills[0]?.textContent, "Audio: Swedish (AAC)");
-  assert.equal(pills[1]?.textContent, "Subtitles: Swedish (DVB)");
+  assert.equal(pills[1]?.textContent, "Subs: Swedish (DVB)");
   assert.equal(pills[1]?.classList.contains("focused"), true);
   assert.equal(pills[2]?.textContent, "Aspect: Automatic 4:3");
   assert.equal(pills[3]?.textContent, "Play from start");
@@ -366,11 +366,11 @@ test("pressing Right while watching focuses OSD controls and cycles Aspect Ratio
   press(KEY.ENTER); // start watching channel 1
   await settle(500);
 
-  // Press Right to focus OSD pill 0 (Audio), Right to pill 1 (Subtitles), Right to pill 2 (Aspect)
+  // Press Right to focus OSD pill 0 (Audio), Right to pill 1 (Subs), Right to pill 2 (Aspect)
   press(KEY.RIGHT);
   assert.equal(document.querySelector(".pb-pill.focused")?.textContent, "Audio: Default");
   press(KEY.RIGHT);
-  assert.equal(document.querySelector(".pb-pill.focused")?.textContent, "Subtitles: None");
+  assert.equal(document.querySelector(".pb-pill.focused")?.textContent, "Subs: None");
   press(KEY.RIGHT);
   assert.equal(document.querySelector(".pb-pill.focused")?.textContent, "Aspect: Original");
 
@@ -414,7 +414,7 @@ test("OSD pills render color-coded badges and respond to color remote keys (TICK
   await settle(100);
   expect(document.querySelectorAll(".pb-pill")[1]?.textContent).toBe(priorSubtitle);
   const subPill = document.querySelectorAll(".pb-pill")[1];
-  expect(subPill?.textContent).toContain("Subtitles:");
+  expect(subPill?.textContent).toContain("Subs:");
 
   // Active stream resolution badge renders with icon on Live TV OSD (TICKET-2167)
   const qualityBadge = document.querySelector(".pb-quality");

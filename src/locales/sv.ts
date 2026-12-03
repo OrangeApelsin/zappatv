@@ -2,8 +2,8 @@ import type { MessageKey, MessageValues } from "../services/locale";
 
 export default {
   "osd.audio": "Ljud",
-  "osd.subtitles": "Undertexter",
-  "osd.aspect": "Bildformat",
+  "osd.subtitles": "Text",
+  "osd.aspect": "Bild",
   "osd.auto": "Automatiskt",
   "osd.pause": "Pausa",
   "osd.restart": "Börja om",
