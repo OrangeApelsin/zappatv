@@ -278,4 +278,23 @@ describe("Dedicated Series Episodes Hub (SeriesView)", () => {
 
     vi.useRealTimers();
   });
+
+  it("renders Now Playing pill with play SVG icon matching grid view toolbar", () => {
+    const onResume = vi.fn();
+    render(
+      <SeriesView
+        series={MOCK_SERIES}
+        onPlayEpisode={() => {}}
+        onBack={() => {}}
+        onResumePlayback={onResume}
+        nowPlayingTitle="Breaking Bad S01E01"
+      />,
+    );
+
+    const btn = document.querySelector(".sr-actions .sr-now-playing");
+    expect(btn).toBeTruthy();
+    expect(btn?.getAttribute("data-tool")).toBe("nowPlaying");
+    expect(btn?.querySelector(".icon-play")).toBeTruthy();
+    expect(btn?.querySelector(".now-playing-label")?.textContent).toBe("Breaking Bad S01E01");
+  });
 });

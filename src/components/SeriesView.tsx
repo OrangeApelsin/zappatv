@@ -486,6 +486,7 @@ export const SeriesView: FC<SeriesViewProps> = ({
           {onResumePlayback && (
             <button
               type="button"
+              data-tool="nowPlaying"
               className={`sr-now-playing ${focusZone === "actions" && actionIndex === 2 ? "focused" : ""}`}
               onClick={onResumePlayback}
               aria-label={
@@ -494,7 +495,8 @@ export const SeriesView: FC<SeriesViewProps> = ({
                   : t("library.backToPlayer")
               }
             >
-              <span className="now-playing-label">
+              <Icon name="play" />
+              <span className="vod-tool-label now-playing-label">
                 <Text
                   value={nowPlayingTitle || t("library.backToPlayer")}
                   marquee

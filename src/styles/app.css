@@ -7352,12 +7352,22 @@ html[dir="rtl"] .vod-tabs > .vod-tab[data-tool="nowPlaying"] {
 .sr-actions .sr-now-playing {
   margin-left: auto;
   margin-right: 0;
-  min-width: 240px;
-  max-width: 440px;
+  min-width: 260px;
+  max-width: 460px;
   padding: 0 22px;
   background: var(--control-surface);
   border-color: var(--line);
   color: var(--text, #ffffff);
+}
+.sr-actions .sr-now-playing .icon {
+  width: 20px;
+  height: 20px;
+  margin-right: 10px;
+  flex-shrink: 0;
+}
+html[dir="rtl"] .sr-actions .sr-now-playing .icon {
+  margin-right: 0;
+  margin-left: 10px;
 }
 .home-header-btn.home-header-now-playing {
   border-color: var(--accent, #388bfd);
@@ -7985,6 +7995,7 @@ html[data-theme="reely-magenta"] .pane.focused .row.selected {
 }
 .home-now-badge .icon,
 .vod-tab[data-tool="nowPlaying"] .icon,
+.sr-actions .sr-now-playing .icon,
 .vod-cat-icon-star,
 .media-badge.rating .icon,
 .vod-favourite {
