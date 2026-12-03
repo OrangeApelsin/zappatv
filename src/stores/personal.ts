@@ -49,6 +49,7 @@ interface PersonalState extends SavedPersonal {
   progressFor: (itemKey: string) => PlaybackProgress | undefined;
   isWatched: (itemKey: string) => boolean;
   markWatched: (itemKey: string) => void;
+  unmarkWatched: (itemKey: string) => void;
   rememberProgress: (
     itemKey: string,
     seconds: number,
@@ -329,6 +330,21 @@ export const usePersonal = create<PersonalState>((set, get) => ({
     const nextWatched = alreadyWatched
       ? prevWatched
       : [...prevWatched, itemKey].slice(-MAX_WATCHED);
+    const nextProgress = hasProgress
+      ? prevProgress.filter((entry) => entry.itemKey !== itemKey)
+      : prevProgress;
+    set({ watched: nextWatched, progress: nextProgress });
+    persist(get());
+  },
+
+  unmarkWatched(itemKey) {
+    if (!itemKey) return;
+    const prevWatched = get().watched;
+    const prevProgress = get().progress;
+    const hasWatched = prevWatched.includes(itemKey);
+    const hasProgress = prevProgress.some((entry) => entry.itemKey === itemKey);
+    if (!hasWatched && !hasProgress) return;
+    const nextWatched = hasWatched ? prevWatched.filter((key) => key !== itemKey) : prevWatched;
     const nextProgress = hasProgress
       ? prevProgress.filter((entry) => entry.itemKey !== itemKey)
       : prevProgress;

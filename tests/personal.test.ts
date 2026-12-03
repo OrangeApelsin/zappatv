@@ -419,6 +419,22 @@ test("password and output changes preserve personal state", async () => {
   );
 });
 
+test("unmarkWatched removes watched status and partial progress persistently", async () => {
+  const { usePersonal } = await personal();
+  usePersonal.getState().markWatched("xtream:first:episode:11");
+  assert.equal(usePersonal.getState().isWatched("xtream:first:episode:11"), true);
+
+  usePersonal.getState().unmarkWatched("xtream:first:episode:11");
+  assert.equal(usePersonal.getState().isWatched("xtream:first:episode:11"), false);
+  assert.deepEqual(usePersonal.getState().watched, []);
+
+  usePersonal.setState({
+    progress: [{ itemKey: "xtream:first:episode:12", seconds: 950, duration: 1000 }],
+  });
+  usePersonal.getState().unmarkWatched("xtream:first:episode:12");
+  assert.deepEqual(usePersonal.getState().progress, []);
+});
+
 test("full reset clears favourites, last played and progress", async () => {
   const { usePersonal } = await personal();
   usePersonal.getState().toggleFavourite({

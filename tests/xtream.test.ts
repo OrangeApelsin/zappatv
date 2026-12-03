@@ -440,6 +440,62 @@ describe("details and programme data", () => {
     expect(detail.name).toBe("Series");
   });
 
+  test("parses episode overview, rating, thumbnail, runtime, resolution, and codec when supplied", async () => {
+    payloadByAction({
+      authenticate: authentication(),
+      get_series_info: {
+        info: {
+          name: "Series",
+          category_id: 9,
+          cover: "http://images.example/series.jpg",
+          plot: "Series plot",
+          genre: "Drama",
+        },
+        episodes: {
+          "1": [
+            {
+              id: 305,
+              episode_num: 5,
+              title: "Episode Five",
+              container_extension: "mkv",
+              info: {
+                movie_image: "http://images.example/ep5.jpg",
+                overview: "Detailed episode overview.",
+                rating: 8.6,
+                releasedate: "2024-02-10",
+                duration_secs: 0,
+                duration: "00:48:00",
+                video: { width: 1920, height: 1080, codec_name: "hevc" },
+                audio: { codec_name: "eac3", channels: 6 },
+              },
+            },
+          ],
+        },
+      },
+    });
+    const session = await authenticateXtream(source);
+
+    const detail = await loadXtreamSeriesDetail(session, "playlist-1", "30");
+
+    expect(detail.episodes[0]).toEqual({
+      key: "xtream:playlist-1:episode:305",
+      episodeId: "305",
+      seriesKey: "xtream:playlist-1:series:30",
+      season: 1,
+      number: 5,
+      name: "Episode Five",
+      extension: "mkv",
+      logo: "http://images.example/ep5.jpg",
+      durationSeconds: 2880,
+      plot: "Detailed episode overview.",
+      rating: "8.6",
+      releaseDate: "2024-02-10",
+      videoResolution: "1920×1080",
+      videoCodec: "HEVC",
+      audioCodec: "EAC3 6ch",
+    });
+  });
+
   test("loads short EPG with limit 20 and decodes valid base64 with supplied text fallback", async () => {
     const fetch = payloadByAction({
       authenticate: authentication(),

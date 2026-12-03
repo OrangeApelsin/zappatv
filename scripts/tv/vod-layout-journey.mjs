@@ -295,9 +295,9 @@ export async function runVodLayouts({
   }
   if (phase === "episodes") {
     const separated = await ev(
-      "(function(){var rows=document.querySelectorAll('.sr-ep');if(rows.length<2)return false;var a=rows[0].getBoundingClientRect(),b=rows[1].getBoundingClientRect();return b.top-a.bottom>=7.9;})()",
+      "(function(){var rows=document.querySelectorAll('.sr-ep');if(rows.length<2)return false;var a=rows[0].getBoundingClientRect(),b=rows[1].getBoundingClientRect(),bw=parseFloat(getComputedStyle(rows[0]).borderBottomWidth||'0');return Math.abs(b.top-a.bottom)<=1 && bw>=1;})()",
     );
-    if (!separated) throw new Error("Episode rows have no gutter");
+    if (!separated) throw new Error("Episode rows have no delimiter");
     await measure("episodes", [".sr-actions", ".sr-seasons", ".sr-ep", ".sr-poster"]);
     if (await ev("!!window.__nativePlaybackProbe")) {
       checkpoint("native-episode-grid-start");

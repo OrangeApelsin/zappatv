@@ -109,4 +109,12 @@ describe("Muted Hover/Focus Overlay Control System (TICKET-2615 / TICKET-2616)",
     expect(appCss).toMatch(/\.dialog-actions \.btn,\s*\.dialog-actions \.btn\.tonal,\s*\.episode-resume-modal \.btn,\s*\.episode-resume-modal \.btn\.tonal\s*\{[^}]*background:\s*var\(--control-surface\);/);
     expect(appCss).toMatch(/\.sr-actions button\s*\{[^}]*background:\s*var\(--control-surface\);/);
   });
+
+  test("renders flat full-width episode rows with bottom delimiter in series detail view", () => {
+    expect(appCss).toMatch(/\.sr-right\s*\{[^}]*padding:\s*44px 0 0;/);
+    expect(appCss).toMatch(/\.sr-ep-scroller\s*\{[^}]*width:\s*100%;/);
+    expect(appCss).toMatch(
+      /\.sr-ep\s*\{[^}]*border-radius:\s*0;[^}]*border-bottom:\s*1px solid var\(--line\);[^}]*background:\s*transparent;/,
+    );
+  });
 });
