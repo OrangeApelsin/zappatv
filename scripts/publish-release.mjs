@@ -14,7 +14,7 @@ if (tagMatch) {
 
 // Server & repository configuration
 const serverUrl = (process.env.CI_SERVER_URL || process.env.GITEA_URL || 'https://git.halvmj.uk').replace(/\/$/, '');
-const repository = process.env.CI_REPOSITORY || 'dany/zappatv';
+const repository = process.env.CI_REPOSITORY || 'dany/zappatv-tizen';
 
 // Token lookup
 let token = process.env.RELEASE_TOKEN || process.env.GITEA_TOKEN || process.env.CI_TOKEN;
