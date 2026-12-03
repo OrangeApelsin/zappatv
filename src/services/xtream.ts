@@ -64,6 +64,12 @@ export interface XtreamEpisode {
   extension: string;
   logo?: string;
   durationSeconds?: number;
+  plot?: string;
+  rating?: string;
+  releaseDate?: string;
+  videoResolution?: string;
+  videoCodec?: string;
+  audioCodec?: string;
 }
 
 export interface XtreamMovieDetail extends XtreamMovie {
@@ -513,11 +519,13 @@ const detailRecord = (payload: unknown, field: string): Record<string, unknown> 
 
 const durationSeconds = (value: Record<string, unknown>): number | undefined => {
   const seconds = integer(value.duration_secs);
-  if (seconds !== undefined) return seconds;
+  if (seconds !== undefined && seconds > 0) return seconds;
   const minutes = integer(value.runtime_minutes) ?? integer(value.runtime);
   if (minutes !== undefined && minutes > 0) return minutes * 60;
   const parts = text(value.duration).split(":").map(Number);
-  if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) return undefined;
+  if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) {
+    return seconds;
+  }
   return parts[0] * 3600 + parts[1] * 60 + parts[2];
 };
 
@@ -705,8 +713,53 @@ export async function loadXtreamSeriesDetail(
         if (!episodeId || seen.has(episodeId)) continue;
         seen.add(episodeId);
         const episodeInfo = isRecord(episode.info) ? episode.info : {};
-        const duration = durationSeconds(episodeInfo);
-        const epThumb = text(episodeInfo.movie_image);
+        const duration = durationSeconds(episodeInfo) ?? durationSeconds(episode);
+        const epThumb =
+          text(episodeInfo.movie_image) ||
+          text(episodeInfo.cover_big) ||
+          text(episodeInfo.still_path) ||
+          text(episode.movie_image) ||
+          text(episode.cover) ||
+          text(episode.stream_icon);
+        const plot =
+          text(episodeInfo.plot) ||
+          text(episodeInfo.overview) ||
+          text(episodeInfo.description) ||
+          text(episode.plot) ||
+          text(episode.overview) ||
+          text(episode.description);
+        const rating = formatXtreamRating(
+          episodeInfo.rating ?? episode.rating ?? episodeInfo.rating_5based,
+        );
+        const releaseDate =
+          text(episodeInfo.releasedate) ||
+          text(episodeInfo.release_date) ||
+          text(episodeInfo.air_date) ||
+          text(episode.releasedate) ||
+          text(episode.release_date) ||
+          text(episode.air_date);
+        const video = isRecord(episodeInfo.video)
+          ? episodeInfo.video
+          : isRecord(episode.video)
+            ? episode.video
+            : {};
+        const audio = isRecord(episodeInfo.audio)
+          ? episodeInfo.audio
+          : isRecord(episode.audio)
+            ? episode.audio
+            : {};
+        const videoCodec = text(video.codec_name).toUpperCase();
+        const videoResolution =
+          resolutionText(video) ||
+          text(episodeInfo.resolution) ||
+          text(episode.resolution);
+        const audioCodecName = text(audio.codec_name).toUpperCase();
+        const audioChannels = integer(audio.channels);
+        const audioCodec = audioCodecName
+          ? audioChannels
+            ? `${audioCodecName} ${audioChannels}ch`
+            : audioCodecName
+          : "";
         episodes.push({
           key: itemKey(playlistId, "episode", episodeId),
           episodeId,
@@ -717,6 +770,12 @@ export async function loadXtreamSeriesDetail(
           extension: text(episode.container_extension),
           ...(epThumb ? { logo: address(epThumb, session.streamOrigin) } : {}),
           ...(duration !== undefined ? { durationSeconds: duration } : {}),
+          ...(plot ? { plot } : {}),
+          ...(rating ? { rating } : {}),
+          ...(releaseDate ? { releaseDate } : {}),
+          ...(videoResolution ? { videoResolution } : {}),
+          ...(videoCodec ? { videoCodec } : {}),
+          ...(audioCodec ? { audioCodec } : {}),
         });
       }
     }

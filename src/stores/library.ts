@@ -943,7 +943,16 @@ export const useLibrary = create<LibraryState>((set, get) => ({
             [seriesKey]: { state: "loaded", value: fromCache },
           },
         });
-        if (!fresh(key)) refreshWhenIdle(key, owned, refresh);
+        const missingEpisodeDetails =
+          fromCache.episodes.length > 0 &&
+          fromCache.episodes.every(
+            (ep) => !ep.plot && !ep.rating && !ep.videoResolution && !ep.logo,
+          );
+        if (missingEpisodeDetails) {
+          void refresh();
+        } else if (!fresh(key)) {
+          refreshWhenIdle(key, owned, refresh);
+        }
         return;
       }
       await refresh();

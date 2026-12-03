@@ -8,9 +8,10 @@ import { useLocale } from "../hooks/useLocale";
 import { KEY, useRemote } from "../hooks/useRemote";
 import type { XtreamEpisode } from "../services/xtream";
 import { useLibrary } from "../stores/library";
-import { isResumableProgress, usePersonal } from "../stores/personal";
+import { isResumableProgress, usePersonal, WATCHED_RATIO } from "../stores/personal";
 import { useEpisodeField } from "../stores/vodBrowse";
 import { BrowseStatus } from "./BrowseStatus";
+import { Confirm } from "./Confirm";
 import { EpisodeProgress } from "./EpisodeProgress";
 import { Icon } from "./Icon";
 import { Text } from "./Text";
@@ -50,6 +51,10 @@ export const SeriesView: FC<SeriesViewProps> = ({
     resumeSeconds: number;
   } | null>(null);
   const [promptAction, setPromptAction] = useState<0 | 1 | 2>(0);
+  const [watchedConfirmEpisode, setWatchedConfirmEpisode] = useState<XtreamEpisode | null>(null);
+  const [failedThumbs, setFailedThumbs] = useState<Record<string, true>>({});
+  const markWatched = usePersonal((s) => s.markWatched);
+  const unmarkWatched = usePersonal((s) => s.unmarkWatched);
   const [selectedSeason, setSelectedSeason] = useEpisodeField(series.key, "selectedSeason");
   const [episodeKey, setEpisodeKey] = useEpisodeField(series.key, "episodeKey");
   const [fallbackIndex, setFallbackIndex] = useEpisodeField(series.key, "fallbackIndex");
@@ -131,6 +136,15 @@ export const SeriesView: FC<SeriesViewProps> = ({
       onPlayEpisode(ep);
     }
   };
+  const isEpisodeWatched = (ep: XtreamEpisode): boolean => {
+    const personal = usePersonal.getState();
+    const progress = personal.progress.find((p) => p.itemKey === ep.key);
+    const total = progress?.duration || ep.durationSeconds || 0;
+    return (
+      personal.watched.includes(ep.key) ||
+      (!!progress && total > 0 && progress.seconds >= total * WATCHED_RATIO)
+    );
+  };
   const win = useScrollWindow(
     scrollerRef,
     currentEpisodes.length,
@@ -145,12 +159,102 @@ export const SeriesView: FC<SeriesViewProps> = ({
     setSavedScroll(win.top);
   }, [win.top, setSavedScroll]);
   useLayoutEffect(() => {
+    if (watchedConfirmEpisode) return;
     document.querySelector<HTMLElement>("#view-series .focused")?.focus();
-  }, [focusZone, safeEpIndex, activeSeason, actionIndex, state, promptEpisode, promptAction]);
+  }, [
+    focusZone,
+    safeEpIndex,
+    activeSeason,
+    actionIndex,
+    state,
+    promptEpisode,
+    promptAction,
+    watchedConfirmEpisode,
+  ]);
+
+  const focusedEpisode = focusZone === "episodes" ? currentEpisodes[safeEpIndex] : undefined;
+  const episodeOkContextRef = useRef({
+    focusZone,
+    modalOpen: promptEpisode !== null || watchedConfirmEpisode !== null,
+    focusedEpisode,
+    activateEpisode,
+  });
+  episodeOkContextRef.current = {
+    focusZone,
+    modalOpen: promptEpisode !== null || watchedConfirmEpisode !== null,
+    focusedEpisode,
+    activateEpisode,
+  };
+  useEffect(() => {
+    let timer: number | undefined;
+    let longFired = false;
+    let pressedEpisode: XtreamEpisode | null = null;
+    const clear = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const ctx = episodeOkContextRef.current;
+      if (
+        event.keyCode !== KEY.ENTER ||
+        ctx.modalOpen ||
+        ctx.focusZone !== "episodes" ||
+        !ctx.focusedEpisode
+      )
+        return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.repeat) {
+        clear();
+        if (!longFired) {
+          longFired = true;
+          setWatchedConfirmEpisode(pressedEpisode ?? ctx.focusedEpisode);
+        }
+        return;
+      }
+      if (timer === undefined && !longFired) {
+        pressedEpisode = ctx.focusedEpisode;
+        timer = window.setTimeout(() => {
+          timer = undefined;
+          longFired = true;
+          if (pressedEpisode) setWatchedConfirmEpisode(pressedEpisode);
+        }, 450);
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.keyCode !== KEY.ENTER) return;
+      if (longFired) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        longFired = false;
+        pressedEpisode = null;
+        return;
+      }
+      const ctx = episodeOkContextRef.current;
+      if (timer !== undefined) {
+        clear();
+        const target = pressedEpisode;
+        pressedEpisode = null;
+        if (ctx.modalOpen || ctx.focusZone !== "episodes" || !target) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        ctx.activateEpisode(target);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      clear();
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, []);
 
   // Remote key navigation
   useRemote((code, event) => {
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || watchedConfirmEpisode) return;
     if (promptEpisode) {
       if (code === KEY.BACK || code === KEY.ESC) {
         event.preventDefault();
@@ -382,6 +486,7 @@ export const SeriesView: FC<SeriesViewProps> = ({
           {onResumePlayback && (
             <button
               type="button"
+              data-tool="nowPlaying"
               className={`sr-now-playing ${focusZone === "actions" && actionIndex === 2 ? "focused" : ""}`}
               onClick={onResumePlayback}
               aria-label={
@@ -390,7 +495,8 @@ export const SeriesView: FC<SeriesViewProps> = ({
                   : t("library.backToPlayer")
               }
             >
-              <span className="now-playing-label">
+              <Icon name="play" />
+              <span className="vod-tool-label now-playing-label">
                 <Text
                   value={nowPlayingTitle || t("library.backToPlayer")}
                   marquee
@@ -443,10 +549,18 @@ export const SeriesView: FC<SeriesViewProps> = ({
             {currentEpisodes.slice(win.start, win.end).map((ep, offset) => {
               const idx = win.start + offset;
               const isFocused = focusZone === "episodes" && safeEpIndex === idx;
-              const epNum = number(ep.number || idx + 1);
-              const subText = ep.durationSeconds
-                ? t("library.minutes", { count: number(Math.round(ep.durationSeconds / 60)) })
+              const epNumber = number(ep.number || idx + 1);
+              const epNumLabel = `E${epNumber}`;
+              const epTitle =
+                ep.name || t("library.episode", { number: number(ep.number || idx + 1) });
+              const runtimeText = ep.durationSeconds
+                ? t("library.minutes", {
+                    count: number(Math.max(1, Math.round(ep.durationSeconds / 60))),
+                  })
                 : "";
+              const containerText = ep.extension ? ep.extension.toUpperCase() : "";
+              const thumbUrl = ep.logo || detail?.backdrop || detail?.logo || series.logo || "";
+              const showThumb = !!thumbUrl && !failedThumbs[thumbUrl];
 
               return (
                 <button
@@ -457,7 +571,6 @@ export const SeriesView: FC<SeriesViewProps> = ({
                     top: idx * EPISODE_ROW_HEIGHT,
                     height: EPISODE_ROW_HEIGHT - EPISODE_ROW_GAP,
                     width: "100%",
-                    border: 0,
                     textAlign: "start",
                   }}
                   key={ep.key}
@@ -468,16 +581,46 @@ export const SeriesView: FC<SeriesViewProps> = ({
                     activateEpisode(ep);
                   }}
                 >
-                  <div className="sr-ep-num">{epNum}</div>
-                  <div className="sr-ep-text">
-                    <div className="sr-ep-title">
-                      {ep.name ||
-                        t("library.episode", { number: number(ep.number || idx + 1) })}
-                    </div>
-                    {subText && <div className="sr-ep-sub">{subText}</div>}
+                  <div className="sr-ep-thumb">
+                    {showThumb ? (
+                      <img
+                        src={thumbUrl}
+                        alt=""
+                        className="sr-ep-thumb-img"
+                        onError={() =>
+                          setFailedThumbs((prev) =>
+                            prev[thumbUrl] ? prev : { ...prev, [thumbUrl]: true },
+                          )
+                        }
+                      />
+                    ) : (
+                      <span className="sr-ep-thumb-ph" aria-hidden="true">
+                        <Icon name="play" />
+                      </span>
+                    )}
                   </div>
-
-                  <EpisodeProgress itemKey={ep.key} duration={ep.durationSeconds} />
+                  <div className="sr-ep-text">
+                    <div className="sr-ep-top">
+                      <div className="sr-ep-heading">
+                        <span className="sr-ep-num">{epNumLabel}</span>
+                        <div className="sr-ep-title">{epTitle}</div>
+                      </div>
+                      <EpisodeProgress itemKey={ep.key} duration={ep.durationSeconds} />
+                    </div>
+                    {ep.plot && <p className="sr-ep-overview">{ep.plot}</p>}
+                    {(ep.rating || runtimeText || ep.videoResolution || containerText) && (
+                      <div className="sr-ep-meta">
+                        {ep.rating && (
+                          <span className="sr-ep-rating">★ {ep.rating}</span>
+                        )}
+                        {runtimeText && <span>{runtimeText}</span>}
+                        {ep.videoResolution && <span>{ep.videoResolution}</span>}
+                        {containerText && (
+                          <span className="sr-ep-container">{containerText}</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </button>
               );
             })}
@@ -538,6 +681,41 @@ export const SeriesView: FC<SeriesViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {watchedConfirmEpisode && (
+        <Confirm
+          title={t(
+            isEpisodeWatched(watchedConfirmEpisode)
+              ? "library.unmarkWatched"
+              : "library.markWatched",
+          )}
+          body={t(
+            isEpisodeWatched(watchedConfirmEpisode)
+              ? "library.confirmUnmarkWatched"
+              : "library.confirmMarkWatched",
+            {
+              title:
+                watchedConfirmEpisode.name ||
+                t("library.episode", {
+                  number: number(watchedConfirmEpisode.number || 1),
+                }),
+            },
+          )}
+          confirmLabel={t(
+            isEpisodeWatched(watchedConfirmEpisode)
+              ? "library.unmarkWatched"
+              : "library.markWatched",
+          )}
+          cancelLabel={t("common.cancel")}
+          onConfirm={() => {
+            const target = watchedConfirmEpisode;
+            const watched = isEpisodeWatched(target);
+            setWatchedConfirmEpisode(null);
+            if (watched) unmarkWatched(target.key);
+            else markWatched(target.key);
+          }}
+          onCancel={() => setWatchedConfirmEpisode(null)}
+        />
       )}
     </div>
   );

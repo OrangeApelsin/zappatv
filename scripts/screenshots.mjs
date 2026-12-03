@@ -367,7 +367,7 @@ try {
     devices: [
       { id: "readme-device", name: "Living room phone", createdAt: 1, lastUsedAt: Date.now() },
     ],
-    about: { version: "1.0", repository: "https://git.halvmj.uk/dany/zappatv" },
+    about: { version: "1.0", repository: "https://git.halvmj.uk/dany/zappatv-tizen" },
     operation: { loading: false, error: "", errorKey: "", errorDetail: "" },
   };
   cdp.on("Fetch.requestPaused", ({ requestId }) => {

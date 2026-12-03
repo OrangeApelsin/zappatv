@@ -1,8 +1,8 @@
 # AGENTS.md — Zappa TV Development & Operating Instructions
 
-This document is the authoritative guide for AI agents and developers working on the **Zappa TV (`zappatv`)** repository (hosted at `https://git.halvmj.uk/dany/zappatv.git`).
+This document is the authoritative guide for AI agents and developers working on the **Zappa TV (`zappatv-tizen`)** repository (hosted at `https://git.halvmj.uk/dany/zappatv-tizen.git`).
 
-**Current delivery policy:** CI and releases deliver unsigned versioned WGTs/checksums for Apps2Samsung automatic signing, preserve application identity/data, and do not require local/CI certificates. Prioritize Tizen 5.0+; 3.0/4.0 are experimental. The app is named **Zappa TV** and is baseline version **1.0** (`1.0.0`). The owner's Tizen 5 QE55Q70RATXXC has a working baseline: retained playlists/settings, live picture/sound and remote navigation confirmed. Retain all implemented features and both VOD layouts. Production playback is TV-only; browser UI/test simulation remains.
+**Current delivery policy:** CI and releases deliver unsigned versioned WGTs/checksums for Apps2Samsung automatic signing, preserve application identity/data (`ZappaTV002.ZappaTV`, package `ZappaTV002`, widget ID `http://zappa.local/ZappaTV` in `public/config.xml`), and do not require local/CI certificates. Prioritize Tizen 5.0+; 3.0/4.0 are experimental. The app is named **Zappa TV** and is baseline version **1.0** (`1.0.0`). The owner's Tizen 5 QE55Q70RATXXC has a working baseline: retained playlists/settings, live picture/sound and remote navigation confirmed. Retain all implemented features and both VOD layouts. Production playback is TV-only; browser UI/test simulation remains.
 
 **Zappa TV** is a next-generation Samsung Tizen Smart TV IPTV & VOD client built for **IPTV Manager** (`http://localhost:8000` / `https://iptv.example.com`). Its architecture comprises:
 1. **Modern TV UI & Visual Experience**:
@@ -108,9 +108,9 @@ Break any of these invariants and the application will regress on real Samsung T
 ## 3. Gitea Repository Connection & Authentication
 
 The project is hosted on Gitea at:
-- **Web UI & HTTPS**: `https://git.halvmj.uk/dany/zappatv`
-- **Git Clone / Push**: `https://git.halvmj.uk/dany/zappatv.git`
-- **SSH Target**: `filmer-gitea:dany/zappatv.git` (or `gitea@git.halvmj.uk:dany/zappatv.git`)
+- **Web UI & HTTPS**: `https://git.halvmj.uk/dany/zappatv-tizen`
+- **Git Clone / Push**: `https://git.halvmj.uk/dany/zappatv-tizen.git`
+- **SSH Target**: `filmer-gitea:dany/zappatv-tizen.git` (or `gitea@git.halvmj.uk:dany/zappatv-tizen.git`)
 
 ### 1. Credentials & Token Management
 - The Gitea Personal Access Token is located locally in `docs/.env`:
@@ -126,14 +126,14 @@ To verify or configure the Git remote on Windows (PowerShell):
 git remote -v
 
 # 2. Add or update remote origin to HTTPS
-git remote set-url origin https://git.halvmj.uk/dany/zappatv.git
+git remote set-url origin https://git.halvmj.uk/dany/zappatv-tizen.git
 
 # 3. Authenticated HTTPS with Gitea token
 $TOKEN = (Get-Content docs\.env) -replace '.*GITEA_TOKEN=([a-f0-9]+).*','$1'
-git remote set-url origin "https://${TOKEN}@git.halvmj.uk/dany/zappatv.git"
+git remote set-url origin "https://${TOKEN}@git.halvmj.uk/dany/zappatv-tizen.git"
 
 # Alternatively, configure SSH (using ~/.ssh/config host filmer-gitea)
-git remote set-url origin filmer-gitea:dany/zappatv.git
+git remote set-url origin filmer-gitea:dany/zappatv-tizen.git
 ```
 
 ### 3. Interacting with Gitea API (CI Runs & Releases)
@@ -142,10 +142,10 @@ Query the Gitea Actions CI pipeline or releases using PowerShell and `curl.exe`:
 $TOKEN = (Get-Content docs\.env) -replace '.*GITEA_TOKEN=([a-f0-9]+).*','$1'
 
 # Query CI action runs
-curl.exe -s -H "Authorization: token $TOKEN" https://git.halvmj.uk/api/v1/repos/dany/zappatv/actions/runs
+curl.exe -s -H "Authorization: token $TOKEN" https://git.halvmj.uk/api/v1/repos/dany/zappatv-tizen/actions/runs
 
 # Query releases
-curl.exe -s -H "Authorization: token $TOKEN" https://git.halvmj.uk/api/v1/repos/dany/zappatv/releases
+curl.exe -s -H "Authorization: token $TOKEN" https://git.halvmj.uk/api/v1/repos/dany/zappatv-tizen/releases
 ```
 
 ---
@@ -191,7 +191,7 @@ flowchart LR
 - All checks MUST pass with **0 errors and 0 warnings** before cutting a release.
 
 ### 4. Release Lifecycle & Strict Versioning
-- Release versions on the `zappatv` repository start at **`v1.0.0`** (version 1.0).
+- Release versions on the `zappatv-tizen` repository start at **`v1.0.0`** (version 1.0).
 - Subsequent releases increment according to semver (`v1.0.1`, `v1.1.0`, etc.).
 - Increment the version in `package.json` to match the release version.
 - Annotated `vX.Y.Z` tags bind the exact main-source SHA, CI runs, artifact hashes, and owner Tizen 5 acceptance.

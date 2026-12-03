@@ -2,6 +2,19 @@
 
 Notable changes, newest first, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.1] - 2026-12-03
+
+### Added
+
+- **Rich Episode Metadata & Thumbnails (`TICKET-2701`)**: Extended `loadXtreamSeriesDetail` to parse episode overview (`plot`/`overview`/`description`), rating, release date, resolution, video/audio codecs, and multiple thumbnail field fallbacks, plus immediate `loadSeries` refresh when cached episode entries lack those fields.
+- **Long-Press `OK` Episode Watched Toggle (`TICKET-2701`)**: Added `unmarkWatched` to `usePersonal` and long-press `OK` confirmation dialogs on episode rows (`Confirm` dialog in EN/SV/AR) to mark or unmark episodes as watched.
+
+### Changed
+
+- **Full-Width Flat Delimited Episode List (`TICKET-2701`)**: Expanded the Series Detail episode scroller to span the full width of the right column with flat rows separated by `1px` bottom delimiters (`EPISODE_ROW_HEIGHT = 148`, `EPISODE_ROW_GAP = 0`), showing 16:9 episode thumbnail (with play icon fallback), `E#` episode number, title, watched/resume badge, 2-line overview, rating, runtime, resolution, and uppercase container badge.
+- **Series `Now Playing` Pill Parity (`TICKET-2701`)**: Aligned `.sr-now-playing` with the grid view toolbar pill by adding the gold `play` SVG icon and matching `260–460px` pill sizing.
+- **Repository Identity Sync (`zappatv-tizen`)**: Updated `AGENTS.md`, `REPO_URL` in `src/meta.ts`, `public/repo-qr.svg`, release/screenshot scripts, and npm package metadata to `dany/zappatv-tizen` while preserving Tizen widget identity (`ZappaTV002.ZappaTV`).
+
 ## [1.4.0] - 2026-12-02
 
 ### Added
