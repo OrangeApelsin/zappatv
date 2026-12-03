@@ -2,6 +2,12 @@
 
 Notable changes, newest first, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.2] - 2026-12-03
+
+### Changed
+
+- **Compact OSD Pill Labels & Tighter Stepper Arrows (`TICKET-2702`)**: Renamed English OSD subtitles label to `"Subs"` (`src/services/locale.ts`) and Swedish OSD labels to `"Text"` and `"Bild"` (`src/locales/sv.ts`), tightened `.pb-pill.pb-choice` arrow spacing around track values, and compacted OSD pill padding and gaps so all four pills (Audio, Subs, Aspect, Series) fit on a single row.
+
 ## [1.4.1] - 2026-12-03
 
 ### Added

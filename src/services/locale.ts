@@ -11,7 +11,7 @@ type Message = string | ((values: MessageValues) => string);
 
 const ENGLISH = {
   "osd.audio": "Audio",
-  "osd.subtitles": "Subtitles",
+  "osd.subtitles": "Subs",
   "osd.aspect": "Aspect",
   "osd.auto": "Automatic",
   "osd.pause": "Pause",
