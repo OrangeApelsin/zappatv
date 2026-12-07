@@ -484,27 +484,75 @@ test("account replacement clears hidden categories after the source version chan
   expect(replaced.hiddenCategories).toEqual([]);
 });
 
-test("subtitleSize, subtitleStyle, and subtitlePosition are validated, persisted, and fall back to defaults", async () => {
+test("subtitle settings are validated, persisted, migrated from legacy subtitleStyle, and fall back to defaults", async () => {
   const { useSettings } = await load();
   const s = useSettings.getState();
   assert.equal(s.subtitleSize, "m");
-  assert.equal(s.subtitleStyle, "translucent");
+  assert.equal(s.subtitleColor, "white");
+  assert.equal(s.subtitleBackdrop, "translucent");
+  assert.equal(s.subtitleBackdropWidth, "fit");
+  assert.equal(s.subtitleShadow, "none");
+  assert.equal(s.subtitleAlign, "center");
+  assert.equal(s.subtitleHorizontalPosition, "center");
   assert.equal(s.subtitlePosition, "bottom");
 
   s.set("subtitleSize", "xl");
-  s.set("subtitleStyle", "outline");
+  s.set("subtitleColor", "yellow");
+  s.set("subtitleBackdrop", "glass");
+  s.set("subtitleBackdropWidth", "30");
+  s.set("subtitleShadow", "outline");
+  s.set("subtitleAlign", "left");
+  s.set("subtitleHorizontalPosition", "right");
   s.set("subtitlePosition", "lower");
 
   const written = JSON.parse(localStorage.getItem(KEY) ?? "{}");
   assert.equal(written.subtitleSize, "xl");
-  assert.equal(written.subtitleStyle, "outline");
+  assert.equal(written.subtitleColor, "yellow");
+  assert.equal(written.subtitleBackdrop, "glass");
+  assert.equal(written.subtitleBackdropWidth, "30");
+  assert.equal(written.subtitleShadow, "outline");
+  assert.equal(written.subtitleAlign, "left");
+  assert.equal(written.subtitleHorizontalPosition, "right");
   assert.equal(written.subtitlePosition, "lower");
 
-  localStorage.setItem(KEY, JSON.stringify({ subtitleSize: "invalid", subtitleStyle: "funky", subtitlePosition: "sky" }));
+  localStorage.setItem(
+    KEY,
+    JSON.stringify({
+      subtitleSize: "invalid",
+      subtitleColor: "magenta",
+      subtitleBackdrop: "funky",
+      subtitleBackdropWidth: "wide",
+      subtitleShadow: "blur",
+      subtitleAlign: "justify",
+      subtitleHorizontalPosition: "corner",
+      subtitlePosition: "sky",
+    }),
+  );
   const reloaded = await load();
   assert.equal(reloaded.useSettings.getState().subtitleSize, "m");
-  assert.equal(reloaded.useSettings.getState().subtitleStyle, "translucent");
+  assert.equal(reloaded.useSettings.getState().subtitleColor, "white");
+  assert.equal(reloaded.useSettings.getState().subtitleBackdrop, "translucent");
+  assert.equal(reloaded.useSettings.getState().subtitleBackdropWidth, "fit");
+  assert.equal(reloaded.useSettings.getState().subtitleShadow, "none");
+  assert.equal(reloaded.useSettings.getState().subtitleAlign, "center");
+  assert.equal(reloaded.useSettings.getState().subtitleHorizontalPosition, "center");
   assert.equal(reloaded.useSettings.getState().subtitlePosition, "bottom");
+
+  // Legacy subtitleBackdropWidth: "fixed" migrates to "60"
+  localStorage.setItem(KEY, JSON.stringify({ subtitleBackdropWidth: "fixed" }));
+  const migratedFixed = await load();
+  assert.equal(migratedFixed.useSettings.getState().subtitleBackdropWidth, "60");
+
+  // Legacy subtitleStyle migration preserves user preference
+  localStorage.setItem(KEY, JSON.stringify({ subtitleStyle: "outline" }));
+  const migratedOutline = await load();
+  assert.equal(migratedOutline.useSettings.getState().subtitleBackdrop, "none");
+  assert.equal(migratedOutline.useSettings.getState().subtitleShadow, "outline");
+
+  localStorage.setItem(KEY, JSON.stringify({ subtitleStyle: "black" }));
+  const migratedBlack = await load();
+  assert.equal(migratedBlack.useSettings.getState().subtitleBackdrop, "black");
+  assert.equal(migratedBlack.useSettings.getState().subtitleShadow, "none");
 });
 
 test("osdDuration is validated, persisted, and falls back to defaults", async () => {

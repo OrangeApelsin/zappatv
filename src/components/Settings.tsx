@@ -10,8 +10,17 @@ import { Appearance } from "./settings/Appearance";
 import { Playback } from "./settings/Behaviour";
 import { Playlists } from "./settings/Playlists";
 import { Devices } from "./settings/Devices";
+import { Subtitles } from "./settings/Subtitles";
 import type { RemoteAccessControl } from "../hooks/useRemoteAccess";
-import { ASPECTS, FONT_SIZES, THEMES, useSettings } from "../stores/settings";
+import {
+  ASPECTS,
+  FONT_SIZES,
+  SUBTITLE_BACKDROPS,
+  SUBTITLE_COLORS,
+  SUBTITLE_SIZES,
+  THEMES,
+  useSettings,
+} from "../stores/settings";
 import { APP_VERSION } from "../meta";
 
 export interface SettingsDetailNavigation {
@@ -27,7 +36,7 @@ type DetailEntry = {
   close: () => void;
 };
 
-type Section = "appearance" | "playback" | "playlists" | "devices" | "about";
+type Section = "appearance" | "subtitles" | "playback" | "playlists" | "devices" | "about";
 
 /**
  * The sections, in the order the rail lists them, each with the glyph beside its name.
@@ -40,6 +49,7 @@ type Section = "appearance" | "playback" | "playlists" | "devices" | "about";
  */
 const SECTIONS: { id: Section; label: MessageKey; icon: IconName }[] = [
   { id: "appearance", label: "settings.appearance", icon: "appearance" },
+  { id: "subtitles", label: "settings.subtitles", icon: "subtitles" },
   { id: "playback", label: "settings.playback", icon: "tv" },
   { id: "playlists", label: "settings.playlists", icon: "playlists" },
   { id: "devices", label: "settings.remoteAccess", icon: "remoteAccess" },
@@ -87,6 +97,12 @@ export function Settings({
         const font = FONT_SIZES.find((f) => f.id === settings.fontSizeId)?.label ?? "Medium";
         const logos = settings.showLogos ? "Logos on" : "Logos off";
         return `${t(themeKey)} · ${font} · ${logos}`;
+      }
+      case "subtitles": {
+        const sizeKey = SUBTITLE_SIZES.find((opt) => opt.id === settings.subtitleSize)?.label ?? "settings.medium";
+        const colorKey = SUBTITLE_COLORS.find((opt) => opt.id === settings.subtitleColor)?.label ?? "settings.subtitleColorWhite";
+        const backdropKey = SUBTITLE_BACKDROPS.find((opt) => opt.id === settings.subtitleBackdrop)?.label ?? "settings.subtitleBackdropTranslucent";
+        return `${t(sizeKey)} · ${t(colorKey)} · ${t(backdropKey)}`;
       }
       case "playback": {
         const aspect = ASPECTS.find((a) => a.id === settings.aspectId)?.label ?? "Auto";
@@ -538,6 +554,7 @@ export function Settings({
           </header>
         )}
         {section === "appearance" && <Appearance />}
+        {section === "subtitles" && <Subtitles />}
         {section === "playback" && <Playback />}
         {section === "playlists" && <Playlists onAsking={ask} navigation={detailNavigation} />}
         {section === "devices" && <Devices remoteAccess={remoteAccess} onAsking={ask} />}

@@ -50,7 +50,7 @@ test("settings uses clear sections and concise labels", async () => {
 
   expect(
     [...document.querySelectorAll(".sheet-rail .row-label")].map((el) => el.textContent),
-  ).toEqual(["Appearance", "Playback", "Playlists", "About"]);
+  ).toEqual(["Appearance", "Subtitles", "Playback", "Playlists", "About"]);
   expect(Boolean(document.querySelector(".settings-breadcrumb"))).toBe(false);
   const appearance = screen.getByRole("button", { name: "Appearance" });
   expect(appearance.getAttribute("aria-current")).toBe("page");
@@ -790,11 +790,12 @@ test("settings rail displays dynamic context subtitle pills beneath headers (TIC
   const pills = [...document.querySelectorAll(".sheet-rail .set-catsub")].map(
     (el) => el.textContent,
   );
-  expect(pills.length).toBeGreaterThanOrEqual(4);
+  expect(pills.length).toBeGreaterThanOrEqual(5);
   expect(pills[0]).toContain("Aqua Translucent");
-  expect(pills[1]).toContain("Aspect:");
-  expect(pills[2]).toContain("Test");
-  expect(pills[3]).toContain("Zappa TV");
+  expect(pills[1]).toContain("White");
+  expect(pills[2]).toContain("Aspect:");
+  expect(pills[3]).toContain("Test");
+  expect(pills[4]).toContain("Zappa TV");
 });
 
 test("a deferred detail return cannot steal focus from a newly opened confirmation", async () => {
@@ -875,4 +876,66 @@ test("single-field Choice steppers lock Left/Right on focus and release on Retur
   // Left now leaves body back to the sidebar rail
   press(KEY.LEFT);
   expect(document.querySelector(".sheet-rail")?.classList.contains("focused")).toBe(true);
+});
+
+test("dedicated Subtitles settings page hosts all subtitle controls and updates live preview card", async () => {
+  await mountApp(PLAYLIST);
+  press(KEY.YELLOW);
+  await settle(0);
+
+  // Appearance and Playback no longer hold subtitle controls
+  expect(screen.queryByRole("button", { name: /Subtitle text size/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Playback" }));
+  expect(screen.queryByRole("button", { name: /Preferred subtitle language/ })).toBeNull();
+
+  // Open dedicated Subtitles page
+  fireEvent.click(screen.getByRole("button", { name: "Subtitles" }));
+  expect(screen.getByRole("heading", { level: 3, name: "Subtitles" })).toBeTruthy();
+
+  const cue = () => document.querySelector(".subtitle-preview-cue");
+  expect(cue()?.classList.contains("color-white")).toBe(true);
+  expect(cue()?.classList.contains("backdrop-translucent")).toBe(true);
+  expect(cue()?.classList.contains("shadow-none")).toBe(true);
+  expect(cue()?.classList.contains("align-center")).toBe(true);
+  expect(cue()?.classList.contains("hpos-center")).toBe(true);
+  expect(cue()?.classList.contains("pos-bottom")).toBe(true);
+
+  expect(screen.getByRole("button", { name: /Preferred subtitle language/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Subtitle text size, Medium" })).toBeTruthy();
+
+  // Cycle Text colour -> Cream -> Yellow
+  const colorBtn = screen.getByRole("button", { name: "Text colour, White" });
+  fireEvent.click(colorBtn.querySelector(".choice-stepper-arrow.next")!);
+  expect(cue()?.classList.contains("color-cream")).toBe(true);
+  fireEvent.click(colorBtn.querySelector(".choice-stepper-arrow.next")!);
+  expect(cue()?.classList.contains("color-yellow")).toBe(true);
+
+  // Cycle Backdrop -> Theme Glass and Backdrop width -> 30% -> 40%
+  const backdropBtn = screen.getByRole("button", { name: "Backdrop, Translucent Box" });
+  fireEvent.click(backdropBtn.querySelector(".choice-stepper-arrow.next")!);
+  expect(cue()?.classList.contains("backdrop-glass")).toBe(true);
+
+  const backdropWidthBtn = screen.getByRole("button", { name: "Backdrop width, Fit text" });
+  fireEvent.click(backdropWidthBtn.querySelector(".choice-stepper-arrow.next")!);
+  expect(cue()?.classList.contains("backdrop-width-30")).toBe(true);
+  fireEvent.click(backdropWidthBtn.querySelector(".choice-stepper-arrow.next")!);
+  expect(cue()?.classList.contains("backdrop-width-40")).toBe(true);
+
+  // Cycle Shadow & edge -> Drop Shadow
+  const shadowBtn = screen.getByRole("button", { name: "Shadow & edge, None" });
+  fireEvent.click(shadowBtn.querySelector(".choice-stepper-arrow.next")!);
+  expect(cue()?.classList.contains("shadow-dropShadow")).toBe(true);
+
+  // Cycle Text justification -> Left while keeping Horizontal position centered
+  const alignBtn = screen.getByRole("button", { name: "Text justification, Center" });
+  fireEvent.click(alignBtn.querySelector(".choice-stepper-arrow.next")!);
+  expect(cue()?.classList.contains("align-left")).toBe(true);
+  expect(cue()?.classList.contains("hpos-center")).toBe(true);
+
+  // Cycle Horizontal position -> Right independently of justification
+  const hposBtn = screen.getByRole("button", { name: "Horizontal position, Center" });
+  fireEvent.click(hposBtn.querySelector(".choice-stepper-arrow.next")!);
+  expect(cue()?.classList.contains("hpos-right")).toBe(true);
+  expect(cue()?.classList.contains("align-left")).toBe(true);
+  expect(document.querySelector(".subtitle-preview-meta")?.textContent).toContain("Yellow");
 });

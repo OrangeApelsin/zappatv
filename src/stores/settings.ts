@@ -107,13 +107,62 @@ export const SUBTITLE_SIZES = [
 
 export type SubtitleSize = (typeof SUBTITLE_SIZES)[number]["id"];
 
-export const SUBTITLE_STYLES = [
-  { id: "translucent", label: "settings.subtitleStyleTranslucent" },
-  { id: "black", label: "settings.subtitleStyleBlack" },
-  { id: "outline", label: "settings.subtitleStyleOutline" },
+export const SUBTITLE_COLORS = [
+  { id: "white", label: "settings.subtitleColorWhite" },
+  { id: "cream", label: "settings.subtitleColorCream" },
+  { id: "yellow", label: "settings.subtitleColorYellow" },
+  { id: "cyan", label: "settings.subtitleColorCyan" },
+  { id: "green", label: "settings.subtitleColorGreen" },
 ] as const;
 
-export type SubtitleStyle = (typeof SUBTITLE_STYLES)[number]["id"];
+export type SubtitleColor = (typeof SUBTITLE_COLORS)[number]["id"];
+
+export const SUBTITLE_BACKDROPS = [
+  { id: "none", label: "settings.subtitleBackdropNone" },
+  { id: "dim", label: "settings.subtitleBackdropDim" },
+  { id: "translucent", label: "settings.subtitleBackdropTranslucent" },
+  { id: "glass", label: "settings.subtitleBackdropGlass" },
+  { id: "black", label: "settings.subtitleBackdropBlack" },
+] as const;
+
+export type SubtitleBackdrop = (typeof SUBTITLE_BACKDROPS)[number]["id"];
+
+export const SUBTITLE_BACKDROP_WIDTHS = [
+  { id: "fit", label: "settings.subtitleBackdropWidthFit" },
+  { id: "30", label: "settings.subtitleBackdropWidth30" },
+  { id: "40", label: "settings.subtitleBackdropWidth40" },
+  { id: "50", label: "settings.subtitleBackdropWidth50" },
+  { id: "60", label: "settings.subtitleBackdropWidth60" },
+] as const;
+
+export type SubtitleBackdropWidth = (typeof SUBTITLE_BACKDROP_WIDTHS)[number]["id"];
+
+export const SUBTITLE_HORIZONTAL_POSITIONS = [
+  { id: "left", label: "settings.subtitleAlignLeft" },
+  { id: "center", label: "settings.subtitleAlignCenter" },
+  { id: "right", label: "settings.subtitleAlignRight" },
+] as const;
+
+export type SubtitleHorizontalPosition = (typeof SUBTITLE_HORIZONTAL_POSITIONS)[number]["id"];
+
+export const SUBTITLE_SHADOWS = [
+  { id: "none", label: "settings.subtitleShadowNone" },
+  { id: "dropShadow", label: "settings.subtitleShadowDrop" },
+  { id: "outline", label: "settings.subtitleShadowOutline" },
+  { id: "heavyOutline", label: "settings.subtitleShadowHeavyOutline" },
+  { id: "raised", label: "settings.subtitleShadowRaised" },
+] as const;
+
+export type SubtitleShadow = (typeof SUBTITLE_SHADOWS)[number]["id"];
+
+export const SUBTITLE_ALIGNS = [
+  { id: "center", label: "settings.subtitleAlignCenter" },
+  { id: "left", label: "settings.subtitleAlignLeft" },
+  { id: "right", label: "settings.subtitleAlignRight" },
+  { id: "auto", label: "settings.subtitleAlignAuto" },
+] as const;
+
+export type SubtitleAlign = (typeof SUBTITLE_ALIGNS)[number]["id"];
 
 export const SUBTITLE_POSITIONS = [
   { id: "bottom", label: "settings.subtitlePositionBottom" },
@@ -293,7 +342,12 @@ interface Settings {
   preferredAudioLanguage: PreferredLanguage;
   preferredSubtitleLanguage: PreferredLanguage;
   subtitleSize: SubtitleSize;
-  subtitleStyle: SubtitleStyle;
+  subtitleColor: SubtitleColor;
+  subtitleBackdrop: SubtitleBackdrop;
+  subtitleBackdropWidth: SubtitleBackdropWidth;
+  subtitleShadow: SubtitleShadow;
+  subtitleAlign: SubtitleAlign;
+  subtitleHorizontalPosition: SubtitleHorizontalPosition;
   subtitlePosition: SubtitlePosition;
   osdDuration: OsdDuration;
   upNextCountdown: UpNextDuration;
@@ -358,7 +412,12 @@ const DEFAULTS = {
   preferredAudioLanguage: "none" as PreferredLanguage,
   preferredSubtitleLanguage: "none" as PreferredLanguage,
   subtitleSize: "m" as SubtitleSize,
-  subtitleStyle: "translucent" as SubtitleStyle,
+  subtitleColor: "white" as SubtitleColor,
+  subtitleBackdrop: "translucent" as SubtitleBackdrop,
+  subtitleBackdropWidth: "fit" as SubtitleBackdropWidth,
+  subtitleShadow: "none" as SubtitleShadow,
+  subtitleAlign: "center" as SubtitleAlign,
+  subtitleHorizontalPosition: "center" as SubtitleHorizontalPosition,
   subtitlePosition: "bottom" as SubtitlePosition,
   osdDuration: "8s" as OsdDuration,
   upNextCountdown: "10s" as UpNextDuration,
@@ -481,8 +540,38 @@ function load(): typeof DEFAULTS {
   if (!SUBTITLE_SIZES.some((opt) => opt.id === merged.subtitleSize)) {
     merged.subtitleSize = DEFAULTS.subtitleSize;
   }
-  if (!SUBTITLE_STYLES.some((opt) => opt.id === merged.subtitleStyle)) {
-    merged.subtitleStyle = DEFAULTS.subtitleStyle;
+  if (!("subtitleBackdrop" in saved) && !("subtitleShadow" in saved)) {
+    if (saved.subtitleStyle === "black") {
+      merged.subtitleBackdrop = "black";
+      merged.subtitleShadow = "none";
+    } else if (saved.subtitleStyle === "outline") {
+      merged.subtitleBackdrop = "none";
+      merged.subtitleShadow = "outline";
+    } else if (saved.subtitleStyle === "translucent") {
+      merged.subtitleBackdrop = "translucent";
+      merged.subtitleShadow = "none";
+    }
+  }
+  if (!SUBTITLE_COLORS.some((opt) => opt.id === merged.subtitleColor)) {
+    merged.subtitleColor = DEFAULTS.subtitleColor;
+  }
+  if (!SUBTITLE_BACKDROPS.some((opt) => opt.id === merged.subtitleBackdrop)) {
+    merged.subtitleBackdrop = DEFAULTS.subtitleBackdrop;
+  }
+  if (merged.subtitleBackdropWidth === "fixed") {
+    merged.subtitleBackdropWidth = "60";
+  }
+  if (!SUBTITLE_BACKDROP_WIDTHS.some((opt) => opt.id === merged.subtitleBackdropWidth)) {
+    merged.subtitleBackdropWidth = DEFAULTS.subtitleBackdropWidth;
+  }
+  if (!SUBTITLE_SHADOWS.some((opt) => opt.id === merged.subtitleShadow)) {
+    merged.subtitleShadow = DEFAULTS.subtitleShadow;
+  }
+  if (!SUBTITLE_ALIGNS.some((opt) => opt.id === merged.subtitleAlign)) {
+    merged.subtitleAlign = DEFAULTS.subtitleAlign;
+  }
+  if (!SUBTITLE_HORIZONTAL_POSITIONS.some((opt) => opt.id === merged.subtitleHorizontalPosition)) {
+    merged.subtitleHorizontalPosition = DEFAULTS.subtitleHorizontalPosition;
   }
   if (!SUBTITLE_POSITIONS.some((opt) => opt.id === merged.subtitlePosition)) {
     merged.subtitlePosition = DEFAULTS.subtitlePosition;

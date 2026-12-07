@@ -2,6 +2,13 @@
 
 Notable changes, newest first, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.3] - 2026-12-07
+
+### Added
+
+- **Dedicated Subtitles Settings Page & Live Preview (`TICKET-2703`)**: Moved all subtitle settings (`preferredSubtitleLanguage`, size, color, backdrop, backdrop width, shadow/edge, text justification, horizontal position, and vertical position) into a dedicated `Subtitles` section in Settings with a live two-line subtitle preview card.
+- **Expanded Subtitle Styling & Placement (`TICKET-2703`)**: Added 5 text colors (`White`, `Cream`, `Yellow`, `Cyan`, `Green`), 5 backdrops (`None`, `Dim`, `Translucent Box`, `Theme Glass`, `Solid Black`), backdrop width options (`Fit text` and `30%`–`60%` with automatic 2-row-max widening), 5 shadow/edge modes (`None`, `Drop Shadow`, `Outline`, `Heavy Outline`, `Raised`), independent text justification (`Center`, `Left`, `Right`, `Auto`), and horizontal screen placement (`Left`, `Center`, `Right`), plus load-time migration for legacy `subtitleStyle` preferences.
+
 ## [1.4.2] - 2026-12-03
 
 ### Changed
