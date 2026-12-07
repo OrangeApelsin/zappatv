@@ -186,6 +186,12 @@ const paths: Record<string, React.ReactNode> = {
       <path d="M9 20h6" />
     </>
   ),
+  subtitles: (
+    <>
+      <rect width="20" height="14" x="2" y="5" rx="2" />
+      <path d="M7 15h4M15 15h2M7 11h2M13 11h4" />
+    </>
+  ),
   playlists: (
     <>
       <path d="M21 5H3M10 12H3M10 19H3" />

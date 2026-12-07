@@ -164,21 +164,6 @@ export function Playback() {
           onChange={(id) => s.set("preferredAudioLanguage", id as PreferredLanguage)}
         />
       </Row>
-      <Row
-        label={t("settings.preferredSubtitleLanguage")}
-        hint={t("settings.preferredSubtitleLanguageHint")}
-      >
-        <OptionPicker
-          id="pref-sub-lang"
-          label={t("settings.preferredSubtitleLanguage")}
-          options={PREFERRED_LANGUAGES.map((l) => ({
-            value: l.id,
-            label: t(l.label),
-          }))}
-          value={s.preferredSubtitleLanguage}
-          onChange={(id) => s.set("preferredSubtitleLanguage", id as PreferredLanguage)}
-        />
-      </Row>
       <Row label={t("settings.osdDuration")} hint={t("settings.osdDurationHint")}>
         <Choice
           label={t("settings.osdDuration")}

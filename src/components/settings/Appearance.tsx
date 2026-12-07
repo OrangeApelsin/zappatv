@@ -1,15 +1,4 @@
-import {
-  FONT_SIZES,
-  SUBTITLE_SIZES,
-  type SubtitleSize,
-  SUBTITLE_STYLES,
-  type SubtitleStyle,
-  SUBTITLE_POSITIONS,
-  type SubtitlePosition,
-  THEMES,
-  type ThemeId,
-  useSettings,
-} from "../../stores/settings";
+import { FONT_SIZES, THEMES, type ThemeId, useSettings } from "../../stores/settings";
 import { useChannels } from "../../stores/channels";
 import { useLocale } from "../../hooks/useLocale";
 import { Choice, PageHeader, Row, Toggle } from "./Field";
@@ -32,35 +21,6 @@ export function Appearance() {
           : option.id === "l"
             ? t("settings.large")
             : t("settings.extraLarge"),
-  }));
-  const subtitleSizeOptions = SUBTITLE_SIZES.map((opt) => ({
-    ...opt,
-    label:
-      opt.id === "s"
-        ? t("settings.small")
-        : opt.id === "m"
-          ? t("settings.medium")
-          : opt.id === "l"
-            ? t("settings.large")
-            : t("settings.extraLarge"),
-  }));
-  const subtitleStyleOptions = SUBTITLE_STYLES.map((opt) => ({
-    ...opt,
-    label:
-      opt.id === "translucent"
-        ? t("settings.subtitleStyleTranslucent")
-        : opt.id === "black"
-          ? t("settings.subtitleStyleBlack")
-          : t("settings.subtitleStyleOutline"),
-  }));
-  const subtitlePositionOptions = SUBTITLE_POSITIONS.map((opt) => ({
-    ...opt,
-    label:
-      opt.id === "bottom"
-        ? t("settings.subtitlePositionBottom")
-        : opt.id === "lower"
-          ? t("settings.subtitlePositionLower")
-          : t("settings.subtitlePositionElevated"),
   }));
   // `load` because sorting rebuilds the lists from the playlist that is already in hand: the order
   // is applied while the channels are read, so nothing changes on screen until they are read again.
@@ -100,30 +60,6 @@ export function Appearance() {
           options={fontOptions}
           value={s.fontSizeId}
           onChange={(id) => s.set("fontSizeId", id)}
-        />
-      </Row>
-      <Row label={t("settings.subtitleSize")} hint={t("settings.subtitleSizeHint")}>
-        <Choice
-          label={t("settings.subtitleSize")}
-          options={subtitleSizeOptions}
-          value={s.subtitleSize}
-          onChange={(id) => s.set("subtitleSize", id as SubtitleSize)}
-        />
-      </Row>
-      <Row label={t("settings.subtitleStyle")} hint={t("settings.subtitleStyleHint")}>
-        <Choice
-          label={t("settings.subtitleStyle")}
-          options={subtitleStyleOptions}
-          value={s.subtitleStyle}
-          onChange={(id) => s.set("subtitleStyle", id as SubtitleStyle)}
-        />
-      </Row>
-      <Row label={t("settings.subtitlePosition")} hint={t("settings.subtitlePositionHint")}>
-        <Choice
-          label={t("settings.subtitlePosition")}
-          options={subtitlePositionOptions}
-          value={s.subtitlePosition}
-          onChange={(id) => s.set("subtitlePosition", id as SubtitlePosition)}
         />
       </Row>
       <Row label={t("settings.showNumbers")} hint={t("settings.showNumbersHint")}>

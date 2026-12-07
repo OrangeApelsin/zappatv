@@ -4453,7 +4453,7 @@ html[dir="rtl"] .vod-transport-description {
   left: 50%;
   bottom: var(--safe-y);
   transform: translateX(-50%);
-  max-width: 80%;
+  max-width: calc(100% - var(--safe-x) * 2);
   padding: var(--s1) var(--s3);
   border-radius: var(--r-md);
   background: rgba(0, 0, 0, 0.78);
@@ -4465,6 +4465,40 @@ html[dir="rtl"] .vod-transport-description {
   pointer-events: none;
   font-weight: 600;
   white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+.subtitle-overlay.hpos-center {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+.subtitle-overlay.hpos-left {
+  left: var(--safe-x);
+  right: auto;
+  transform: none;
+}
+
+.subtitle-overlay.hpos-right {
+  left: auto;
+  right: var(--safe-x);
+  transform: none;
+}
+
+.subtitle-overlay.align-center {
+  text-align: center;
+}
+
+.subtitle-overlay.align-left,
+.subtitle-overlay.align-auto {
+  text-align: left;
+}
+
+.subtitle-overlay.align-right,
+html[dir="rtl"] .subtitle-overlay.align-auto {
+  text-align: right;
 }
 
 .subtitle-overlay.pos-bottom {
@@ -4499,26 +4533,207 @@ html[dir="rtl"] .vod-transport-description {
   padding: 12px 40px;
 }
 
-.subtitle-overlay.style-translucent {
-  background: rgba(0, 0, 0, 0.78);
-  border-radius: var(--r-md);
-  text-shadow: none;
+.subtitle-overlay.color-white {
+  color: #ffffff;
 }
 
-.subtitle-overlay.style-black {
-  background: #000000;
-  border-radius: 0;
-  text-shadow: none;
+.subtitle-overlay.color-cream {
+  color: #f5e6c8;
 }
 
-.subtitle-overlay.style-outline {
+.subtitle-overlay.color-yellow {
+  color: #ffe14d;
+}
+
+.subtitle-overlay.color-cyan {
+  color: #5eead4;
+}
+
+.subtitle-overlay.color-green {
+  color: #7ee787;
+}
+
+.subtitle-overlay.backdrop-none {
   background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.subtitle-overlay.backdrop-dim {
+  background: rgba(0, 0, 0, 0.45);
+  border: 0;
+  border-radius: var(--r-md);
+}
+
+.subtitle-overlay.backdrop-translucent {
+  background: rgba(0, 0, 0, 0.78);
+  border: 0;
+  border-radius: var(--r-md);
+}
+
+.subtitle-overlay.backdrop-glass {
+  background: var(--over-video);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.subtitle-overlay.backdrop-black {
+  background: #000000;
+  border: 0;
+  border-radius: 0;
+}
+
+.subtitle-overlay.backdrop-width-30 {
+  width: 30%;
+  max-width: 30%;
+  box-sizing: border-box;
+}
+
+.subtitle-overlay.backdrop-width-40 {
+  width: 40%;
+  max-width: 40%;
+  box-sizing: border-box;
+}
+
+.subtitle-overlay.backdrop-width-50 {
+  width: 50%;
+  max-width: 50%;
+  box-sizing: border-box;
+}
+
+.subtitle-overlay.backdrop-width-60 {
+  width: 60%;
+  max-width: 60%;
+  box-sizing: border-box;
+}
+
+.subtitle-overlay.shadow-none {
+  text-shadow: none;
+}
+
+.subtitle-overlay.shadow-dropShadow {
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95), 0 4px 10px rgba(0, 0, 0, 0.75);
+}
+
+.subtitle-overlay.shadow-outline {
   text-shadow:
-    -2px -2px 0 #000,
-    2px -2px 0 #000,
-    -2px 2px 0 #000,
-    2px 2px 0 #000,
+    -2px -2px 0 #000000,
+    2px -2px 0 #000000,
+    -2px 2px 0 #000000,
+    2px 2px 0 #000000,
     0 3px 6px rgba(0, 0, 0, 0.9);
+}
+
+.subtitle-overlay.shadow-heavyOutline {
+  text-shadow:
+    -3px -3px 0 #000000,
+    0 -3px 0 #000000,
+    3px -3px 0 #000000,
+    -3px 0 0 #000000,
+    3px 0 0 #000000,
+    -3px 3px 0 #000000,
+    0 3px 0 #000000,
+    3px 3px 0 #000000,
+    0 4px 8px rgba(0, 0, 0, 0.95);
+}
+
+.subtitle-overlay.shadow-raised {
+  text-shadow:
+    1px 1px 0 #000000,
+    2px 2px 0 rgba(0, 0, 0, 0.9),
+    3px 3px 4px rgba(0, 0, 0, 0.85);
+}
+
+.subtitle-preview-card {
+  position: relative;
+  margin-bottom: var(--s3);
+  padding: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+}
+
+.subtitle-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--s1);
+  font-size: var(--t-caption);
+  color: var(--text-2);
+}
+
+.subtitle-preview-title {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.subtitle-preview-meta {
+  color: var(--text-3);
+}
+
+.subtitle-preview-stage {
+  position: relative;
+  width: 100%;
+  height: 156px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  background-color: #0e1624;
+  background-image:
+    radial-gradient(ellipse 80% 70% at 30% 25%, rgba(76, 141, 255, 0.28) 0%, rgba(14, 22, 36, 0) 70%),
+    radial-gradient(ellipse 70% 60% at 75% 75%, rgba(255, 196, 83, 0.16) 0%, rgba(14, 22, 36, 0) 70%),
+    linear-gradient(135deg, #1b283c 0%, #101723 55%, #090d14 100%);
+}
+
+.subtitle-overlay.subtitle-preview-cue {
+  max-width: calc(100% - 40px);
+  z-index: 1;
+}
+
+.subtitle-overlay.subtitle-preview-cue.hpos-left {
+  left: 20px;
+}
+
+.subtitle-overlay.subtitle-preview-cue.hpos-right {
+  right: 20px;
+}
+
+.subtitle-overlay.subtitle-preview-cue.hpos-center {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+.subtitle-overlay.subtitle-preview-cue.pos-bottom {
+  bottom: 12px;
+}
+
+.subtitle-overlay.subtitle-preview-cue.pos-lower {
+  bottom: 32px;
+}
+
+.subtitle-overlay.subtitle-preview-cue.pos-elevated {
+  bottom: 52px;
+}
+
+.subtitle-overlay.subtitle-preview-cue.size-s {
+  font-size: 16px;
+  padding: 4px 12px;
+}
+
+.subtitle-overlay.subtitle-preview-cue.size-m {
+  font-size: 20px;
+  padding: 6px 16px;
+}
+
+.subtitle-overlay.subtitle-preview-cue.size-l {
+  font-size: 25px;
+  padding: 8px 20px;
+}
+
+.subtitle-overlay.subtitle-preview-cue.size-xl {
+  font-size: 30px;
+  padding: 10px 24px;
 }
 
 /*

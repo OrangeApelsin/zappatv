@@ -34,7 +34,7 @@ import { Settings } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import { remoteVisible, SmartRemote } from "./components/SmartRemote";
 import { StartPage, type StartNowPlaying } from "./components/StartPage";
-import { SubtitleRenderer } from "./components/SubtitleRenderer";
+import { SubtitleOverlay } from "./components/SubtitleRenderer";
 import { calcScrubStep, clampSeekTarget, formatDelta, SEEK_STEPS } from "./components/ScrubberTimeline";
 import { UpNextPrompt } from "./components/UpNextPrompt";
 import { VodMovieDetails } from "./components/VodMovieDetails";
@@ -275,7 +275,12 @@ export default function App() {
       showPlaybackStats: s.showPlaybackStats,
       zappingDirection: s.zappingDirection,
       subtitleSize: s.subtitleSize,
-      subtitleStyle: s.subtitleStyle,
+      subtitleColor: s.subtitleColor,
+      subtitleBackdrop: s.subtitleBackdrop,
+      subtitleBackdropWidth: s.subtitleBackdropWidth,
+      subtitleShadow: s.subtitleShadow,
+      subtitleAlign: s.subtitleAlign,
+      subtitleHorizontalPosition: s.subtitleHorizontalPosition,
       subtitlePosition: s.subtitlePosition,
       upNextCountdown: s.upNextCountdown,
       screensaverTimeout: s.screensaverTimeout,
@@ -4595,12 +4600,20 @@ export default function App() {
 
       {/* ---- layer 2, playback information, the banner and its key guide ---------- */}
       {tuner.subtitleText && !modal && (
-        <div
-          className={`subtitle-overlay size-${settings.subtitleSize} style-${settings.subtitleStyle} pos-${settings.subtitlePosition}`}
-          aria-live="polite"
-        >
-          <SubtitleRenderer text={tuner.subtitleText} />
-        </div>
+        <SubtitleOverlay
+          text={tuner.subtitleText}
+          ariaLive="polite"
+          options={{
+            subtitleSize: settings.subtitleSize,
+            subtitleColor: settings.subtitleColor,
+            subtitleBackdrop: settings.subtitleBackdrop,
+            subtitleBackdropWidth: settings.subtitleBackdropWidth,
+            subtitleShadow: settings.subtitleShadow,
+            subtitleAlign: settings.subtitleAlign,
+            subtitleHorizontalPosition: settings.subtitleHorizontalPosition,
+            subtitlePosition: settings.subtitlePosition,
+          }}
+        />
       )}
       {current && !modal && settings.showPlaybackStats && (
         <PlaybackInfo read={tuner.getStats} />

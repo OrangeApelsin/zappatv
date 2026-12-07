@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
-import { SubtitleRenderer } from "../src/components/SubtitleRenderer";
+import {
+  SubtitleRenderer,
+  fitBackdropToTwoRows,
+  subtitleOverlayClasses,
+} from "../src/components/SubtitleRenderer";
 
 describe("SubtitleRenderer", () => {
   it("renders null for empty string", () => {
@@ -108,26 +112,86 @@ describe("SubtitleRenderer", () => {
     expect(container.textContent).toContain("Third line");
   });
 
-  it("renders with subtitle position classes correctly", () => {
-    const { container, rerender } = render(
-      <div className="subtitle-overlay size-m style-translucent pos-bottom">
-        <SubtitleRenderer text="Testing bottom subtitle" />
+  it("builds subtitle overlay classes for size, color, backdrop, shadow, alignment, and position", () => {
+    const cls = subtitleOverlayClasses(
+      {
+        subtitleSize: "l",
+        subtitleColor: "yellow",
+        subtitleBackdrop: "glass",
+        subtitleBackdropWidth: "40",
+        subtitleShadow: "heavyOutline",
+        subtitleAlign: "left",
+        subtitleHorizontalPosition: "center",
+        subtitlePosition: "lower",
+      },
+      "subtitle-preview-cue",
+    );
+    const { container } = render(
+      <div className={cls}>
+        <SubtitleRenderer text="Testing subtitle styles" />
       </div>,
     );
-    expect(container.firstElementChild?.classList.contains("pos-bottom")).toBe(true);
+    const el = container.firstElementChild;
+    expect(el?.classList.contains("size-l")).toBe(true);
+    expect(el?.classList.contains("color-yellow")).toBe(true);
+    expect(el?.classList.contains("backdrop-glass")).toBe(true);
+    expect(el?.classList.contains("backdrop-width-40")).toBe(true);
+    expect(el?.classList.contains("shadow-heavyOutline")).toBe(true);
+    expect(el?.classList.contains("align-left")).toBe(true);
+    expect(el?.classList.contains("hpos-center")).toBe(true);
+    expect(el?.classList.contains("pos-lower")).toBe(true);
+    expect(el?.classList.contains("subtitle-preview-cue")).toBe(true);
+  });
 
-    rerender(
-      <div className="subtitle-overlay size-m style-translucent pos-lower">
-        <SubtitleRenderer text="Testing lower subtitle" />
-      </div>,
-    );
-    expect(container.firstElementChild?.classList.contains("pos-lower")).toBe(true);
+  it("auto-widens fixed backdrop just enough to stay within 2 rows when possible", () => {
+    const parent = document.createElement("div");
+    const el = document.createElement("div");
+    el.className = "subtitle-overlay backdrop-width-30";
+    parent.appendChild(el);
+    document.body.appendChild(parent);
 
-    rerender(
-      <div className="subtitle-overlay size-m style-translucent pos-elevated">
-        <SubtitleRenderer text="Testing elevated subtitle" />
-      </div>,
-    );
-    expect(container.firstElementChild?.classList.contains("pos-elevated")).toBe(true);
+    // Parent is 1000px wide; 30% = 300px; text needs >= 420px to stay within 2 rows (88px + padding)
+    vi.spyOn(parent, "getBoundingClientRect").mockReturnValue({ width: 1000 } as DOMRect);
+    vi.spyOn(el, "getBoundingClientRect").mockImplementation(() => {
+      const w = parseFloat(el.style.width || "300");
+      return { width: w } as DOMRect;
+    });
+    Object.defineProperty(el, "scrollHeight", {
+      configurable: true,
+      get() {
+        const w = parseFloat(el.style.width || "300");
+        if (w < 420) return 140; // 3+ rows
+        return 96; // <= 2 rows (lineHeight 40 * 2 + 16 padding = 96)
+      },
+    });
+    const origGetComputedStyle = window.getComputedStyle;
+    vi.spyOn(window, "getComputedStyle").mockImplementation((target) => {
+      if (target === el) {
+        return {
+          fontSize: "32px",
+          lineHeight: "40px",
+          paddingTop: "8px",
+          paddingBottom: "8px",
+          getPropertyValue: () => "",
+        } as unknown as CSSStyleDeclaration;
+      }
+      if (target === document.documentElement) {
+        return {
+          getPropertyValue: (prop: string) => (prop === "--safe-x" ? "48px" : ""),
+        } as unknown as CSSStyleDeclaration;
+      }
+      return origGetComputedStyle(target);
+    });
+
+    fitBackdropToTwoRows(el, "30");
+    expect(parseFloat(el.style.width)).toBe(420);
+
+    // Switching back to "fit" clears inline sizing overrides
+    fitBackdropToTwoRows(el, "fit");
+    expect(el.style.width).toBe("");
+    expect(el.style.maxWidth).toBe("");
+
+    vi.restoreAllMocks();
+    parent.remove();
   });
 });
