@@ -74,9 +74,9 @@ test("category cursor moves immediately but activation requires OK", async () =>
   });
   vi.spyOn(useLibrary.getState(), "loadVodCatalog").mockResolvedValue();
   render(<VodView onPlayMovie={() => {}} onOpenSeries={() => {}} onBack={() => {}} />);
-  press(KEY.LEFT);
-  press(KEY.DOWN); // persistent Resume category
+  expect(document.querySelector(".vod-cat.focused")?.textContent).toContain("All Movies");
   press(KEY.DOWN); // persistent Favourites category
+  press(KEY.DOWN); // persistent Resume category
   press(KEY.DOWN);
   expect(document.querySelector(".vod-cat.focused")?.textContent).toContain("A");
   expect(useVodBrowse.getState().movie.selectedGroup).toBeNull();
@@ -105,7 +105,6 @@ test("Left from a distant category reaches the toolbar and Down restores the rai
   });
   const load = vi.spyOn(useLibrary.getState(), "loadVodCatalog").mockResolvedValue();
   render(<VodView onPlayMovie={() => {}} onOpenSeries={() => {}} onBack={() => {}} />);
-  press(KEY.LEFT);
   for (let i = 0; i < 80; i++) press(KEY.DOWN);
   await act(() => vi.advanceTimersByTimeAsync(150));
   const category = document.querySelector(".vod-cat.focused")?.textContent;

@@ -673,3 +673,29 @@ test("movie details modal renders full labeled provider metadata and pure SVG ic
   }
   expect(document.querySelector(".media-action-caption")?.textContent).toBe("Play");
 });
+
+test("entering Movies or Series from Home focuses All Movies / All Series even after grid browsing", async () => {
+  await mount();
+  fireEvent.click(screen.getByRole("button", { name: "Movies" }));
+  await settle(200);
+  expect(document.querySelector("#view-vod .vod-cat.focused")?.textContent).toContain("All Movies");
+  expect(document.querySelector("#view-vod .vod-tile.focused")).toBeNull();
+
+  // Move focus into the grid, then exit back to Home and re-enter Movies
+  press(KEY.RIGHT);
+  expect(document.querySelector("#view-vod .vod-tile.focused")).toBeTruthy();
+  press(KEY.BACK);
+  await settle(100);
+  fireEvent.click(screen.getByRole("button", { name: "Movies" }));
+  await settle(200);
+  expect(document.querySelector("#view-vod .vod-cat.focused")?.textContent).toContain("All Movies");
+  expect(document.querySelector("#view-vod .vod-tile.focused")).toBeNull();
+
+  // Back out to Home and enter Series -> focuses All Series
+  press(KEY.BACK);
+  await settle(100);
+  fireEvent.click(screen.getByRole("button", { name: "Series" }));
+  await settle(200);
+  expect(document.querySelector("#view-vod .vod-cat.focused")?.textContent).toContain("All Series");
+  expect(document.querySelector("#view-vod .vod-tile.focused")).toBeNull();
+});

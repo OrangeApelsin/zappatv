@@ -2,6 +2,21 @@
 
 Notable changes, newest first, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.4] - 2026-12-08
+
+### Added
+
+- **VOD Transcode Restart-on-Seek, Audio Track Enrichment & Segmented WebVTT Fallback (`TICKET-2704`)**: Updated `/api/player/transcode` (`hls_copy`) integration to track global playback offsets and full media durations (`baseOffsetSeconds` + `duration_secs`), debounce (`400ms`) restart-on-seek via `DELETE` + `POST` (`start_time`), send `preserve_languages` (`sv`/`swe`/`en`/`eng`/`ar`/`ara`), enrich audio track codec/channel labels (`AC3 5.1`, `ec3`), raise `.m3u8` finite buffer to `16s`, and sync JS WebVTT cues from segmented `sub_k.m3u8` / `.vtt` playlists into `<SubtitleRenderer>` when Tizen AVPlay reports missing or unusable `TEXT` tracks.
+
+### Changed
+
+- **VOD Entry Category Focus (`TICKET-2704`)**: Entering Movies or Series now focuses `All Movies` / `All Series` in the category rail instead of the first individual poster tile, while preserving item focus when returning from movie details or playback.
+
+### Fixed
+
+- **Long-Playback WebVTT Segment Wrap Continuity (`TICKET-2704`)**: Keyed segmented `sub_k.m3u8` fetches by `#EXT-X-MEDIA-SEQUENCE` + URL and bypassed browser HTTP caching (`cache: "no-store"`) so subtitles continue updating seamlessly past FFmpeg `-segment_wrap` filename reuse (~5 minutes).
+- **Native AVPlay Error Classification (`TICKET-2704`)**: Surfacing specific `NOT_SUPPORTED_FORMAT` / numeric native error codes over generic `UnknownError` tokens so container failures trigger `hls_copy` fallback reliably.
+
 ## [1.4.3] - 2026-12-07
 
 ### Added

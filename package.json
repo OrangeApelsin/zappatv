@@ -1,6 +1,6 @@
 {
   "name": "zappatv-tizen",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "Zappa TV IPTV player for Samsung Tizen TVs",
   "scripts": {
     "test": "vitest run",

@@ -132,7 +132,7 @@ export function formatTrackLanguage(code: string): string {
 export function formatAudioCodec(fourcc?: string): string {
   if (!fourcc) return "";
   const c = fourcc.toLowerCase();
-  if (c.includes("eac3") || c.includes("ec-3")) return "E-AC3";
+  if (c.includes("eac3") || c.includes("ec-3") || c.includes("ec3")) return "E-AC3";
   if (c.includes("ac3") || c.includes("ac-3")) return "AC3";
   if (c.includes("mp4a") || c.includes("aac")) return "AAC";
   if (c.includes("mp3") || c.includes("mp3a")) return "MP3";
@@ -232,6 +232,11 @@ export type PlayerEvent =
   | { type: "resolution"; tier: VideoQualityTier | null; width?: number; height?: number }
   | { type: "subtitle"; text: string };
 
+export interface FiniteTimelineOptions {
+  baseOffsetSeconds?: number;
+  totalDurationSeconds?: number | null;
+}
+
 export interface PlaybackStats {
   engine: "AVPlay" | "Unavailable";
   width?: number;
@@ -281,8 +286,21 @@ export const onTizen = (): boolean => typeof window !== "undefined" && !!window.
 
 /** AVPlay throws objects carrying its own error name; callers may also throw Errors. */
 const codeOf = (e: unknown): string => {
-  const o = e as { name?: string; message?: string } | null;
-  return o?.name || o?.message || String(e);
+  if (!e || typeof e !== "object") return String(e ?? "");
+  const o = e as { name?: unknown; code?: unknown; message?: unknown };
+  const name = typeof o.name === "string" ? o.name.trim() : "";
+  const rawCode =
+    typeof o.code === "string"
+      ? o.code.trim()
+      : typeof o.code === "number" && Number.isFinite(o.code)
+        ? String(o.code)
+        : "";
+  const message = typeof o.message === "string" ? o.message.trim() : "";
+  const includeCode =
+    !!rawCode &&
+    (!name || typeof o.code === "string" || /^(?:Error|UnknownError|WebAPIError)$/i.test(name));
+  const parts = [name, includeCode ? rawCode : "", message].filter(Boolean);
+  return parts.length ? parts.join(" ") : String(e);
 };
 
 /**
@@ -375,6 +393,8 @@ export class Player {
   private currentSubtitleIndex = -2; // -2: native automatic selection not yet known; -1: off
   private subtitlesSuppressed = false;
   private subtitleTimer: number | undefined;
+  private baseOffsetSeconds = 0;
+  private totalDurationSeconds: number | null = null;
 
   private clearSubtitle(): void {
     window.clearTimeout(this.subtitleTimer);
@@ -416,7 +436,9 @@ export class Player {
         if (!av || (state !== "READY" && state !== "PLAYING" && state !== "PAUSED"))
           return null;
         const ms = av.getCurrentTime?.();
-        return typeof ms === "number" && Number.isFinite(ms) ? ms / 1000 : null;
+        return typeof ms === "number" && Number.isFinite(ms)
+          ? Math.max(0, this.baseOffsetSeconds + ms / 1000)
+          : null;
       } catch {
         return null;
       }
@@ -429,6 +451,14 @@ export class Player {
   }
 
   getDuration(): number | null {
+    if (
+      this.mode === "finite" &&
+      this.totalDurationSeconds !== null &&
+      Number.isFinite(this.totalDurationSeconds) &&
+      this.totalDurationSeconds > 0
+    ) {
+      return this.totalDurationSeconds;
+    }
     if (onTizen()) {
       try {
         const value = window.webapis?.avplay?.getDuration?.();
@@ -503,6 +533,7 @@ export class Player {
     bufferSeconds = DEFAULT_INITIAL_BUFFER_SECONDS,
     mode: "live" | "finite" = "live",
     startSeconds = 0,
+    timeline?: FiniteTimelineOptions,
   ) {
     this.attempt++;
     this.phase = "setup";
@@ -520,6 +551,20 @@ export class Player {
     this.failed = false;
     this.held = false;
     this.mode = mode;
+    this.baseOffsetSeconds =
+      mode === "finite" &&
+      timeline?.baseOffsetSeconds !== undefined &&
+      Number.isFinite(timeline.baseOffsetSeconds)
+        ? Math.max(0, timeline.baseOffsetSeconds)
+        : 0;
+    this.totalDurationSeconds =
+      mode === "finite" &&
+      timeline?.totalDurationSeconds !== undefined &&
+      timeline.totalDurationSeconds !== null &&
+      Number.isFinite(timeline.totalDurationSeconds) &&
+      timeline.totalDurationSeconds > 0
+        ? timeline.totalDurationSeconds
+        : null;
     this.resumeLimitation = "";
     this.seeking = false;
     this.switches = 0;
@@ -606,13 +651,20 @@ export class Player {
        * choose from there is no choice to influence. It costs nothing where it does not
        * apply, and helps on the ones that do offer variants.
        */
-      const playBufferSec =
-        this.mode === "finite"
+      const adaptiveFinite =
+        this.mode === "finite" && /\.(?:m3u8|mpd)(?:[?#]|$)/i.test(url);
+      const playBufferSec = adaptiveFinite
+        ? Math.max(5, bufferSeconds)
+        : this.mode === "finite"
           ? 5
           : bufferSeconds !== DEFAULT_INITIAL_BUFFER_SECONDS
             ? bufferSeconds
             : 1;
-      const resumeBufferSec = this.mode === "finite" ? 5 : 2;
+      const resumeBufferSec = adaptiveFinite
+        ? Math.max(5, bufferSeconds)
+        : this.mode === "finite"
+          ? 5
+          : 2;
       const initialBufferMs = playBufferSec * 1000;
 
       this.phase = "streaming";
@@ -668,6 +720,7 @@ export class Player {
        * tell a refusal from a dead host. Joined, the viewer gets told the truth.
        */
       let status = "";
+      let lastNativeEvent = "";
 
       this.phase = "listener";
       av.setListener({
@@ -694,6 +747,7 @@ export class Player {
           const event = String(id);
           const value = String(data).trim();
           if (event === "PLAYER_MSG_HTTP_ERROR_CODE") status = value;
+          else if (/ERROR|FAIL/i.test(event)) lastNativeEvent = value ? `${event} ${value}` : event;
           if (event === "PLAYER_MSG_BITRATE_CHANGE") {
             if (this.lastBitrate && this.lastBitrate !== value) this.switches += 1;
             this.lastBitrate = value;
@@ -755,7 +809,13 @@ export class Player {
           }
         },
         (e) => {
-          if (active()) this.fail(withStatus(codeOf(e), status));
+          if (!active()) return;
+          const base = codeOf(e);
+          const detailed =
+            (!base || /^(?:UnknownError|WebAPIError|Error)$/i.test(base)) && lastNativeEvent
+              ? `${base ? `${base} ` : ""}${lastNativeEvent}`
+              : base;
+          this.fail(withStatus(detailed, status));
         },
       );
     } catch (e) {
@@ -773,7 +833,8 @@ export class Player {
 
         for (const track of trackList) {
           const extra = streamInfo(track.extra_info);
-          const lang = String(extra.language ?? extra.tracklang ?? extra.lang ?? "").trim();
+          const rawLang = String(extra.language ?? extra.tracklang ?? extra.lang ?? "").trim();
+          const lang = /^notset$/i.test(rawLang) ? "und" : rawLang;
           const fourcc = String(
             extra.fourcc ?? extra.codec ?? extra.codectype ?? extra.encoding ?? "",
           ).trim();
@@ -837,6 +898,7 @@ export class Player {
             const matchIdx = findMatchingTrackIndex(subs, prefSub);
             if (matchIdx !== undefined && matchIdx !== this.currentSubtitleIndex) {
               try {
+                av?.setSilentSubtitle?.(false);
                 av?.setSelectTrack?.("TEXT", matchIdx);
                 this.currentSubtitleIndex = matchIdx;
               } catch {
@@ -942,6 +1004,18 @@ export class Player {
       audioIndex: this.currentAudioIndex,
       subtitleIndex: this.currentSubtitleIndex,
     });
+  }
+
+  silenceNativeSubtitles(): void {
+    this.subtitlesSuppressed = true;
+    this.clearSubtitle();
+    if (onTizen()) {
+      try {
+        window.webapis?.avplay?.setSilentSubtitle?.(true);
+      } catch {
+        /* ignore */
+      }
+    }
   }
 
   /**
@@ -1164,7 +1238,10 @@ export class Player {
       const succeeded = () => resolve(finish(true));
       const failed = () => resolve(finish(false));
       try {
-        operation.call(av, exact ? target * 1000 : Math.abs(delta) * 1000, succeeded, failed);
+        const avMs = exact
+          ? Math.max(0, target - this.baseOffsetSeconds) * 1000
+          : Math.abs(delta) * 1000;
+        operation.call(av, avMs, succeeded, failed);
       } catch {
         failed();
       }
@@ -1248,6 +1325,10 @@ export class Player {
     this.progress = undefined;
     this.held = false;
     this.seeking = false;
+    if (release) {
+      this.baseOffsetSeconds = 0;
+      this.totalDurationSeconds = null;
+    }
     setScreenSaverState(false);
     if (onTizen()) {
       const av = window.webapis!.avplay!;

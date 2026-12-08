@@ -10,6 +10,7 @@ export interface PlaybackTarget {
   logo: string;
   url: string;
   resumeAt?: number;
+  durationSeconds?: number;
 }
 
 export interface Channel {
