@@ -33,7 +33,7 @@ const position = (): VodPosition => ({
   selectedGroup: null,
   sortMode: "name",
   sortDirection: "asc",
-  focusZone: "grid",
+  focusZone: "categories",
   categoryIndex: 0,
   gridIndex: 0,
   alphabetIndex: 0,

@@ -138,6 +138,11 @@ describe("Fullscreen VOD Poster Grid & Category Navigation (VodView)", () => {
     );
     expect(new Set(labels).size).toBe(5);
     expect((document.querySelector(".vod-tile") as HTMLElement).style.right).toBe("8px");
+    expect(document.querySelector(".vod-cat.focused")).toBeTruthy();
+    press(KEY.LEFT);
+    expect(document.querySelector(".vod-tile.focused")?.getAttribute("data-media-key")).toBe(
+      "v1",
+    );
     press(KEY.LEFT);
     expect(document.querySelector(".vod-tile.focused")?.getAttribute("data-media-key")).toBe(
       "v2",
@@ -185,16 +190,21 @@ describe("Fullscreen VOD Poster Grid & Category Navigation (VodView)", () => {
       />,
     );
 
-    // Initial focus starts in grid (index 0: Gladiator since sorted by added desc)
-    // Press Left to move to categories
-    press(KEY.LEFT);
-    expect(document.querySelector(".vod-cat.focused")).toBeTruthy();
+    // Initial focus starts on "All Movies" category, not an individual movie tile
+    expect(document.querySelector(".vod-cat.focused")?.textContent).toContain("All Movies");
+    expect(document.querySelector(".vod-tile.focused")).toBeNull();
 
-    // Press Right to return to grid
+    // Press Right to move from Categories into Grid
     press(KEY.RIGHT);
     expect(document.querySelector(".vod-tile.focused")).toBeTruthy();
 
-    // Press OK on focused movie in grid
+    // Press Left to return to Categories
+    press(KEY.LEFT);
+    expect(document.querySelector(".vod-cat.focused")).toBeTruthy();
+
+    // Press Right to return to Grid and OK on focused movie
+    press(KEY.RIGHT);
+    expect(document.querySelector(".vod-tile.focused")).toBeTruthy();
     press(KEY.ENTER);
     expect(onPlay).toHaveBeenCalledTimes(1);
   });
@@ -358,7 +368,8 @@ describe("Fullscreen VOD Poster Grid & Category Navigation (VodView)", () => {
 
     expect(document.querySelector(".vod-favourite-hint")).toBeNull();
 
-    // Long-press OK on focused movie poster -> opens Confirm dialog, does NOT call onPlayMovie
+    // Move focus from All Movies to the first movie poster, then long-press OK -> opens Confirm dialog
+    press(KEY.RIGHT);
     pressDown(KEY.ENTER);
     await settle(500);
     release(KEY.ENTER);
@@ -413,6 +424,8 @@ describe("Fullscreen VOD Poster Grid & Category Navigation (VodView)", () => {
         onBack={() => {}}
       />,
     );
+    expect(document.querySelector(".vod-cat.focused")?.textContent).toContain("All Series");
+    press(KEY.RIGHT);
     pressDown(KEY.ENTER);
     await settle(500);
     release(KEY.ENTER);

@@ -2,8 +2,33 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { findMatchingTrackIndex, useSettings } from "../stores/settings";
 import { releaseLogos } from "../services/logos";
 import { classifyResolution, type VideoQualityTier } from "../services/playbackLabels";
-import type { AudioTrack, Fit, SubtitleTrack } from "../services/player";
-import { onTizen, type PlaybackStats, Player, type PlayerEvent } from "../services/player";
+import {
+  type AudioTrack,
+  type FiniteTimelineOptions,
+  type Fit,
+  formatAudioCodec,
+  formatTrackLanguage,
+  onTizen,
+  type PlaybackStats,
+  Player,
+  type PlayerEvent,
+  type SubtitleTrack,
+} from "../services/player";
+import {
+  isTranscodeFallbackCandidate,
+  startHlsCopyFallback,
+  TRANSCODE_HEARTBEAT_MS,
+  TRANSCODE_SEEK_DEBOUNCE_MS,
+  type TranscodeFallbackSession,
+} from "../services/transcodeFallback";
+import {
+  activeCueAt,
+  fetchWebVttCues,
+  mergeWebVttCues,
+  parseHlsSegmentEntries,
+  parseWebVtt,
+  type VttCue,
+} from "../services/webvtt";
 import {
   idleRepair,
   pauseRepair,
@@ -198,6 +223,183 @@ export function useTuner(options: TunerOptions): Tuner {
   const previewRef = useRef<PlaybackTarget | null>(null);
   const zapTimer = useRef<number | undefined>(undefined);
   const retryTimer = useRef<number | undefined>(undefined);
+  const transcodeFallbackTried = useRef("");
+  const transcodeSourceTargetRef = useRef<PlaybackTarget | null>(null);
+  const transcodeSessionRef = useRef<TranscodeFallbackSession | null>(null);
+  const activeTimelineRef = useRef<FiniteTimelineOptions | undefined>(undefined);
+  const transcodeHeartbeatTimer = useRef<number | undefined>(undefined);
+  const transcodeSeekTimer = useRef<number | undefined>(undefined);
+  const transcodeSeekController = useRef<AbortController | null>(null);
+  const transcodePendingTargetRef = useRef<number | null>(null);
+  const transcodePendingResolvers = useRef<Array<(moved: boolean) => void>>([]);
+  const selectedAudioPrefRef = useRef<string | null>(null);
+  const selectedSubPrefRef = useRef<string | null>(null);
+  const jsSubtitleModeRef = useRef(false);
+  const jsSubtitleCuesRef = useRef<VttCue[]>([]);
+  const jsSubtitleTimerRef = useRef<number | undefined>(undefined);
+  const jsSubtitlePollTimerRef = useRef<number | undefined>(undefined);
+  const jsSubtitleControllerRef = useRef<AbortController | null>(null);
+  const jsSubOffsetSecondsRef = useRef(0);
+  const activeJsSubKeyRef = useRef("");
+  const jsLastCueTextRef = useRef("");
+  const audioTracksRef = useRef<AudioTrack[]>(audioTracks);
+  audioTracksRef.current = audioTracks;
+  const subtitleTracksRef = useRef<SubtitleTrack[]>(subtitleTracks);
+  subtitleTracksRef.current = subtitleTracks;
+
+  const stopJsSubtitles = useCallback(() => {
+    window.clearInterval(jsSubtitleTimerRef.current);
+    jsSubtitleTimerRef.current = undefined;
+    window.clearInterval(jsSubtitlePollTimerRef.current);
+    jsSubtitlePollTimerRef.current = undefined;
+    jsSubtitleControllerRef.current?.abort();
+    jsSubtitleControllerRef.current = null;
+    jsSubtitleCuesRef.current = [];
+    jsSubOffsetSecondsRef.current = 0;
+    activeJsSubKeyRef.current = "";
+    jsLastCueTextRef.current = "";
+  }, []);
+
+  const syncJsSubtitleCue = useCallback(() => {
+    if (!jsSubtitleModeRef.current) return;
+    const pos = player.current?.getPosition();
+    if (pos === null || pos === undefined) return;
+    const lookupPos = Math.max(0, pos - jsSubOffsetSecondsRef.current);
+    const nextText = activeCueAt(jsSubtitleCuesRef.current, lookupPos);
+    if (nextText !== jsLastCueTextRef.current) {
+      jsLastCueTextRef.current = nextText;
+      setSubtitleText(nextText);
+    }
+  }, []);
+
+  const activateJsSubtitleTrack = useCallback(
+    (index: number, tracks?: SubtitleTrack[]) => {
+      stopJsSubtitles();
+      setCurrentSubtitleTrack(index);
+      if (index === -1) {
+        setSubtitleText("");
+        return;
+      }
+      const list = tracks ?? subtitleTracksRef.current;
+      const track = list.find((item) => item.index === index);
+      const session = transcodeSessionRef.current;
+      const subInfo =
+        session?.subtitles.find((item) => item.subIndex === index) ??
+        (track ? session?.subtitles.find((item) => item.language === track.language) : undefined);
+      if (!subInfo || (!subInfo.playlistUrl && !subInfo.vttUrl)) {
+        setSubtitleText("");
+        return;
+      }
+      activeJsSubKeyRef.current = `${session?.sessionId ?? ""}:${index}`;
+      const controller = new AbortController();
+      jsSubtitleControllerRef.current = controller;
+
+      const startFullVttFallback = () => {
+        if (!subInfo.vttUrl) return;
+        jsSubOffsetSecondsRef.current = 0;
+        let attempts = 0;
+        const load = () => {
+          void fetchWebVttCues(subInfo.vttUrl, controller.signal).then((cues) => {
+            if (controller.signal.aborted || !jsSubtitleModeRef.current) return;
+            if (cues.length === 0 && attempts < 1) {
+              attempts += 1;
+              jsSubtitlePollTimerRef.current = window.setTimeout(load, 1500);
+              return;
+            }
+            jsSubtitleCuesRef.current = cues;
+            syncJsSubtitleCue();
+            if (jsSubtitleTimerRef.current === undefined) {
+              jsSubtitleTimerRef.current = window.setInterval(syncJsSubtitleCue, 250);
+            }
+          });
+        };
+        load();
+      };
+
+      if (subInfo.playlistUrl) {
+        const segPlaylistUrl = subInfo.playlistUrl;
+        jsSubOffsetSecondsRef.current = activeTimelineRef.current?.baseOffsetSeconds ?? 0;
+        const fetchedSegments = new Set<string>();
+        const fetchedOrder: string[] = [];
+        let lastPlaylistText = "";
+        let missingPlaylistCount = 0;
+
+        const pollSegments = async () => {
+          if (controller.signal.aborted || !jsSubtitleModeRef.current) return;
+          try {
+            const res = await fetch(segPlaylistUrl, {
+              cache: "no-store",
+              signal: controller.signal,
+            });
+            if (!res.ok) {
+              if (res.status >= 400 && res.status < 500) missingPlaylistCount += 1;
+              if (missingPlaylistCount >= 2 && subInfo.vttUrl) {
+                window.clearInterval(jsSubtitlePollTimerRef.current);
+                jsSubtitlePollTimerRef.current = undefined;
+                startFullVttFallback();
+              }
+              return;
+            }
+            missingPlaylistCount = 0;
+            const m3u8Text = await res.text();
+            if (m3u8Text === lastPlaylistText) return;
+            lastPlaylistText = m3u8Text;
+            const segEntries = parseHlsSegmentEntries(m3u8Text, segPlaylistUrl);
+            for (const entry of segEntries) {
+              // Key by sequence + URL because FFmpeg -segment_wrap reuses sub_k_%05d.vtt filenames.
+              const segKey = `${entry.sequence}:${entry.url}`;
+              if (controller.signal.aborted || fetchedSegments.has(segKey)) continue;
+              const segRes = await fetch(entry.url, {
+                cache: "no-store",
+                signal: controller.signal,
+              });
+              if (!segRes.ok) continue;
+              const segCues = parseWebVtt(await segRes.text());
+              fetchedSegments.add(segKey);
+              fetchedOrder.push(segKey);
+              while (fetchedOrder.length > 300) {
+                const oldest = fetchedOrder.shift();
+                if (oldest !== undefined) fetchedSegments.delete(oldest);
+              }
+              if (segCues.length > 0 && !controller.signal.aborted && jsSubtitleModeRef.current) {
+                jsSubtitleCuesRef.current = mergeWebVttCues(jsSubtitleCuesRef.current, segCues);
+                syncJsSubtitleCue();
+              }
+            }
+          } catch {
+            /* ignore aborted or transient segment poll failure */
+          }
+        };
+
+        jsSubtitleTimerRef.current = window.setInterval(syncJsSubtitleCue, 250);
+        jsSubtitlePollTimerRef.current = window.setInterval(() => {
+          void pollSegments();
+        }, 3000);
+        void pollSegments();
+        return;
+      }
+
+      startFullVttFallback();
+    },
+    [stopJsSubtitles, syncJsSubtitleCue],
+  );
+
+  const cancelPendingTranscodeSeek = useCallback((resolved = false) => {
+    window.clearTimeout(transcodeSeekTimer.current);
+    transcodeSeekTimer.current = undefined;
+    transcodeSeekController.current?.abort();
+    transcodeSeekController.current = null;
+    transcodePendingTargetRef.current = null;
+    const resolvers = transcodePendingResolvers.current.splice(0);
+    for (const resolve of resolvers) resolve(resolved);
+  }, []);
+
+  const stopTranscodeSession = useCallback(() => {
+    window.clearInterval(transcodeHeartbeatTimer.current);
+    transcodeHeartbeatTimer.current = undefined;
+    transcodeSessionRef.current?.stop();
+    transcodeSessionRef.current = null;
+  }, []);
   /** The channel whose arrival has been announced, so it is announced only once. */
   const announced = useRef("");
   /** Attempts made, as a ref, so an automatic retry cannot reset its own budget. */
@@ -259,41 +461,128 @@ export function useTuner(options: TunerOptions): Tuner {
         return;
       }
       if (e.type === "tracks") {
-        setAudioTracks(e.audioTracks);
-        setSubtitleTracks(e.subtitleTracks);
+        const session = transcodeSessionRef.current;
+        const enrichedAudio =
+          session && session.audioTracks.length > 0
+            ? e.audioTracks.map((track, idx) => {
+                const meta = session.audioTracks[idx];
+                if (!meta) return track;
+                const lang =
+                  track.language && track.language !== "und" ? track.language : meta.language;
+                const format = track.format ?? (meta.codec ? formatAudioCodec(meta.codec) : undefined);
+                const label =
+                  track.language && track.language !== "und"
+                    ? track.label
+                    : `${formatTrackLanguage(lang)}${format ? ` (${format})` : ""}`;
+                return {
+                  ...track,
+                  language: lang,
+                  label,
+                  ...(format ? { format } : {}),
+                  ...(track.channels ?? meta.channels
+                    ? { channels: track.channels ?? meta.channels }
+                    : {}),
+                };
+              })
+            : e.audioTracks;
+        setAudioTracks(enrichedAudio);
         let audioIdx = e.audioIndex;
-        let subIdx = e.subtitleIndex;
 
-        const prefAudio = useSettings.getState().preferredAudioLanguage;
+        const prefAudio = selectedAudioPrefRef.current ?? useSettings.getState().preferredAudioLanguage;
         if (prefAudio && prefAudio !== "none") {
-          const match = findMatchingTrackIndex(e.audioTracks, prefAudio);
+          const match = findMatchingTrackIndex(enrichedAudio, prefAudio);
           if (match !== undefined && match !== audioIdx) {
             player.current?.setAudioTrack(match);
             audioIdx = match;
           }
         }
+        setCurrentAudioTrack(audioIdx);
 
-        const prefSub = useSettings.getState().preferredSubtitleLanguage;
-        if (prefSub && prefSub !== "none" && subIdx !== -1) {
-          const match = findMatchingTrackIndex(e.subtitleTracks, prefSub);
-          if (match !== undefined && match !== subIdx) {
-            player.current?.setSubtitleTrack(match);
-            subIdx = match;
+        const hasUnusableNativeSubtitles =
+          e.subtitleTracks.length < (session?.subtitles.length ?? 0) ||
+          e.subtitleTracks.some(
+            (track) =>
+              !track.language ||
+              track.language === "und" ||
+              /^notset$/i.test(track.language) ||
+              track.format === "TEXT/PLAIN",
+          );
+        const useJsVttFallback = Boolean(
+          session && session.subtitles.length > 0 && hasUnusableNativeSubtitles,
+        );
+        if (useJsVttFallback && session) {
+          jsSubtitleModeRef.current = true;
+          player.current?.silenceNativeSubtitles?.();
+          const fallbackSubs: SubtitleTrack[] = session.subtitles.map((sub) => ({
+            index: sub.subIndex,
+            language: sub.language,
+            label: `${formatTrackLanguage(sub.language)} (VTT)`,
+            format: "VTT",
+          }));
+          setSubtitleTracks(fallbackSubs);
+
+          const manualSub = selectedSubPrefRef.current;
+          const prefSub =
+            manualSub === "off"
+              ? "none"
+              : (manualSub ?? useSettings.getState().preferredSubtitleLanguage);
+          if (prefSub && prefSub !== "none") {
+            const matchIdx = findMatchingTrackIndex(fallbackSubs, prefSub);
+            if (matchIdx !== undefined) {
+              const targetKey = `${session.sessionId}:${matchIdx}`;
+              if (activeJsSubKeyRef.current !== targetKey) {
+                activateJsSubtitleTrack(matchIdx, fallbackSubs);
+              }
+            } else {
+              stopJsSubtitles();
+              setCurrentSubtitleTrack(-1);
+              setSubtitleText("");
+            }
+          } else {
+            if (activeJsSubKeyRef.current !== "") {
+              stopJsSubtitles();
+              setSubtitleText("");
+            }
+            setCurrentSubtitleTrack(-1);
           }
+        } else {
+          jsSubtitleModeRef.current = false;
+          stopJsSubtitles();
+          setSubtitleTracks(e.subtitleTracks);
+          let subIdx = e.subtitleIndex;
+          const manualSub = selectedSubPrefRef.current;
+          if (manualSub === "off") {
+            if (subIdx !== -1) {
+              player.current?.setSubtitleTrack(-1);
+              subIdx = -1;
+            }
+          } else {
+            const prefSub = manualSub ?? useSettings.getState().preferredSubtitleLanguage;
+            if (prefSub && prefSub !== "none" && (subIdx !== -1 || Boolean(manualSub))) {
+              const match = findMatchingTrackIndex(e.subtitleTracks, prefSub);
+              if (match !== undefined && match !== subIdx) {
+                player.current?.setSubtitleTrack(match);
+                subIdx = match;
+              }
+            }
+          }
+          setCurrentSubtitleTrack(subIdx);
         }
 
-        setCurrentAudioTrack(audioIdx);
-        setCurrentSubtitleTrack(subIdx);
         const stats = player.current?.getStats();
         const tier = classifyResolution(stats?.width, stats?.height);
         if (tier) setResolution(tier);
         return;
       }
       if (e.type === "subtitle") {
-        setSubtitleText(e.text.trim());
+        if (!jsSubtitleModeRef.current) setSubtitleText(e.text.trim());
         return;
       }
       if (e.type === "ended" && currentRef.current?.mode === "finite") {
+        cancelPendingTranscodeSeek(false);
+        stopJsSubtitles();
+        jsSubtitleModeRef.current = false;
+        stopTranscodeSession();
         setBusy(false);
         setPaused(false);
         setCompleted(true);
@@ -301,6 +590,12 @@ export function useTuner(options: TunerOptions): Tuner {
         setDuration(player.current?.getDuration() ?? null);
         hooks.current.onFault();
         return;
+      }
+      if (e.type === "error") {
+        cancelPendingTranscodeSeek(false);
+        stopJsSubtitles();
+        jsSubtitleModeRef.current = false;
+        stopTranscodeSession();
       }
       /*
        * A failure puts the banner away as well as raising the card.
@@ -319,10 +614,14 @@ export function useTuner(options: TunerOptions): Tuner {
     made.setMuted(mutedRef.current);
     return () => {
       tuneToken.current += 1;
+      cancelPendingTranscodeSeek(false);
+      stopJsSubtitles();
+      jsSubtitleModeRef.current = false;
+      stopTranscodeSession();
       made.stop();
       player.current = null;
     };
-  }, []);
+  }, [activateJsSubtitleTrack, cancelPendingTranscodeSeek, stopJsSubtitles, stopTranscodeSession]);
 
   useEffect(() => {
     if (current?.mode !== "finite" || completed) {
@@ -333,8 +632,10 @@ export function useTuner(options: TunerOptions): Tuner {
       return;
     }
     const update = () => {
-      setPosition(player.current?.getPosition() ?? null);
-      setDuration(player.current?.getDuration() ?? null);
+      if (transcodePendingTargetRef.current === null) {
+        setPosition(player.current?.getPosition() ?? null);
+      }
+      setDuration(player.current?.getDuration() ?? activeTimelineRef.current?.totalDurationSeconds ?? null);
     };
     update();
     const timer = window.setInterval(update, 1000);
@@ -425,6 +726,8 @@ export function useTuner(options: TunerOptions): Tuner {
   const tuneTo = useCallback((target: PlaybackTarget, automatic = false) => {
     // Retire native callbacks before awaiting manifest repair for a new tune.
     player.current?.retire();
+    stopJsSubtitles();
+    jsSubtitleModeRef.current = false;
     setSubtitleText("");
     setSubtitleTracks([]);
     setCurrentSubtitleTrack(-2);
@@ -449,7 +752,17 @@ export function useTuner(options: TunerOptions): Tuner {
         attempts.current = retryHistory.current.length;
         setAttempt(attempts.current);
       }
-      player.current?.play(url, bufferSeconds, target.mode, target.resumeAt);
+      if (activeTimelineRef.current) {
+        player.current?.play(
+          url,
+          transcodeSessionRef.current ? 16 : bufferSeconds,
+          target.mode,
+          target.resumeAt,
+          activeTimelineRef.current,
+        );
+      } else {
+        player.current?.play(url, bufferSeconds, target.mode, target.resumeAt);
+      }
     };
 
     if (!onTizen() || target.mode === "finite") {
@@ -499,11 +812,17 @@ export function useTuner(options: TunerOptions): Tuner {
         });
       }
     });
-  }, []);
+  }, [stopJsSubtitles]);
 
   useEffect(() => {
     const target = currentRef.current;
     if (!fault || !target || !canUseHttpFallback() || !HTTP_FALLBACK_FAULT.test(fault)) return;
+    if (
+      isTranscodeFallbackCandidate(target, fault) &&
+      !/CONNECTION_FAILED|NETWORK|TIMEOUT|CIPHER|CERT/i.test(fault)
+    ) {
+      return;
+    }
     const fallback = httpFallback(target.url);
     const attemptKey = `${target.id}:${target.url}`;
     if (!fallback || httpFallbackTried.current === attemptKey) return;
@@ -520,6 +839,66 @@ export function useTuner(options: TunerOptions): Tuner {
     announced.current = "";
     tuneTo(downgraded, true);
   }, [fault, tuneTo]);
+
+  /**
+   * Once per progressive VOD URL, fall back automatically to server-side `hls_copy`
+   * when AVPlay rejects the container during startup (e.g. MP4s with >30 tracks or
+   * attached artwork streams), preserving Swedish, English, and Arabic tracks.
+   */
+  useEffect(() => {
+    const target = currentRef.current;
+    if (!fault || !target || !isTranscodeFallbackCandidate(target, fault)) return;
+    const attemptKey = `${target.id}:${target.url}`;
+    if (transcodeFallbackTried.current === attemptKey) return;
+    transcodeFallbackTried.current = attemptKey;
+
+    const token = tuneToken.current;
+    const controller = new AbortController();
+    const playlist = useSettings.getState().playlists.find((p) => p.id === target.playlistId);
+    const originalTarget = transcodeSourceTargetRef.current ?? target;
+    transcodeSourceTargetRef.current = originalTarget;
+
+    void startHlsCopyFallback(originalTarget, playlist, controller.signal).then((session) => {
+      if (controller.signal.aborted || !session) return;
+      if (tuneToken.current !== token || currentRef.current?.url !== target.url) {
+        session.stop();
+        return;
+      }
+      stopTranscodeSession();
+      transcodeSessionRef.current = session;
+      const totalDurationSeconds =
+        session.durationSecs ?? originalTarget.durationSeconds ?? null;
+      activeTimelineRef.current = {
+        baseOffsetSeconds: session.startTime,
+        totalDurationSeconds,
+      };
+      transcodeHeartbeatTimer.current = window.setInterval(() => {
+        void session.heartbeat();
+      }, TRANSCODE_HEARTBEAT_MS);
+
+      const fallbackTarget: PlaybackTarget = {
+        ...originalTarget,
+        url: session.playlistUrl,
+        resumeAt: undefined,
+      };
+      currentRef.current = fallbackTarget;
+      setCurrent(fallbackTarget);
+      faultRef.current = "";
+      setFault("");
+      setPaused(false);
+      setBusy(true);
+      setWaited(0);
+      setRetryIn(0);
+      setPosition(session.startTime);
+      setDuration(totalDurationSeconds);
+      announced.current = "";
+      tuneTo(fallbackTarget, true);
+    });
+
+    return () => {
+      controller.abort();
+    };
+  }, [fault, tuneTo, stopTranscodeSession]);
 
   /**
    * Try the channel that is already on again, from nothing.
@@ -648,13 +1027,22 @@ export function useTuner(options: TunerOptions): Tuner {
       // acts on it in the same tick, such as opening the panel onto whatever is playing, would
       // otherwise read the one before.
       httpFallbackTried.current = "";
+      transcodeFallbackTried.current = "";
+      cancelPendingTranscodeSeek(false);
+      stopJsSubtitles();
+      jsSubtitleModeRef.current = false;
+      stopTranscodeSession();
+      transcodeSourceTargetRef.current = target.mode === "finite" ? target : null;
+      activeTimelineRef.current = undefined;
+      selectedAudioPrefRef.current = null;
+      selectedSubPrefRef.current = null;
       currentRef.current = target;
       setCurrent(target);
       setFault("");
       setPaused(false);
       setCompleted(false);
       setPosition(target.resumeAt ?? null);
-      setDuration(null);
+      setDuration(target.durationSeconds ?? null);
       setResolution(null);
 
       window.clearTimeout(retryTimer.current);
@@ -676,11 +1064,19 @@ export function useTuner(options: TunerOptions): Tuner {
       rememberLast(target.id);
       tuneTo(target);
     },
-    [rememberLast, tuneTo, retune],
+    [cancelPendingTranscodeSeek, rememberLast, stopJsSubtitles, stopTranscodeSession, tuneTo],
   );
 
   const clear = useCallback(() => {
     tuneToken.current += 1;
+    cancelPendingTranscodeSeek(false);
+    stopJsSubtitles();
+    jsSubtitleModeRef.current = false;
+    stopTranscodeSession();
+    transcodeSourceTargetRef.current = null;
+    activeTimelineRef.current = undefined;
+    selectedAudioPrefRef.current = null;
+    selectedSubPrefRef.current = null;
     setSubtitleText("");
     player.current?.stop();
     // Nothing is playing, so nothing needs a socket listening on the set's loopback address.
@@ -688,6 +1084,7 @@ export function useTuner(options: TunerOptions): Tuner {
     window.clearTimeout(retryTimer.current);
     window.clearTimeout(zapTimer.current);
     httpFallbackTried.current = "";
+    transcodeFallbackTried.current = "";
     currentRef.current = null;
     previewRef.current = null;
     setCurrent(null);
@@ -704,7 +1101,7 @@ export function useTuner(options: TunerOptions): Tuner {
     setAttempt(0);
     faultRef.current = "";
     announced.current = "";
-  }, []);
+  }, [cancelPendingTranscodeSeek, stopJsSubtitles, stopTranscodeSession]);
 
   /**
    * Channel up and down: name it now, tune it once the pressing stops.
@@ -770,23 +1167,140 @@ export function useTuner(options: TunerOptions): Tuner {
 
   const togglePause = useCallback(() => setPlaying(paused), [paused, setPlaying]);
 
-  const seek = useCallback(async (deltaSeconds: number) => {
-    if (currentRef.current?.mode !== "finite") return false;
-    const moved = (await player.current?.seekBy(deltaSeconds)) ?? false;
-    if (moved) {
-      setPosition(player.current?.getPosition() ?? null);
-      setDuration(player.current?.getDuration() ?? null);
-    }
-    return moved;
-  }, []);
+  const scheduleTranscodeRestartSeek = useCallback(
+    (targetSeconds: number): Promise<boolean> => {
+      const session = transcodeSessionRef.current;
+      const sourceTarget = transcodeSourceTargetRef.current;
+      if (!sourceTarget || session?.seekMode !== "restart") {
+        return Promise.resolve(false);
+      }
+
+      const maxDuration =
+        session.durationSecs ?? sourceTarget.durationSeconds ?? player.current?.getDuration() ?? null;
+      const cappedMax = maxDuration && maxDuration > 1 ? maxDuration - 1 : maxDuration;
+      const positive = Math.max(0, Math.floor(targetSeconds));
+      const clamped = cappedMax && cappedMax > 0 ? Math.min(Math.floor(cappedMax), positive) : positive;
+
+      window.clearTimeout(transcodeSeekTimer.current);
+      transcodeSeekController.current?.abort();
+      transcodeSeekController.current = null;
+      // Resolve earlier rapid-tap callers optimistically so debounced steps do not toast failures.
+      for (const prevResolve of transcodePendingResolvers.current.splice(0)) {
+        prevResolve(true);
+      }
+      transcodePendingTargetRef.current = clamped;
+      setPosition(clamped);
+
+      const token = tuneToken.current;
+      return new Promise<boolean>((resolve) => {
+        transcodePendingResolvers.current.push(resolve);
+        transcodeSeekTimer.current = window.setTimeout(() => {
+          transcodeSeekTimer.current = undefined;
+          const finishSeek = (moved: boolean) => {
+            transcodePendingTargetRef.current = null;
+            for (const done of transcodePendingResolvers.current.splice(0)) done(moved);
+          };
+          if (
+            tuneToken.current !== token ||
+            currentRef.current?.id !== sourceTarget.id ||
+            !transcodeSessionRef.current ||
+            !transcodeSourceTargetRef.current
+          ) {
+            finishSeek(false);
+            return;
+          }
+
+          const controller = new AbortController();
+          transcodeSeekController.current = controller;
+          const playlist = useSettings
+            .getState()
+            .playlists.find((p) => p.id === sourceTarget.playlistId);
+
+          stopTranscodeSession();
+          void startHlsCopyFallback(
+            sourceTarget,
+            playlist,
+            controller.signal,
+            clamped,
+          ).then((nextSession) => {
+            if (transcodeSeekController.current === controller) {
+              transcodeSeekController.current = null;
+            }
+            if (
+              controller.signal.aborted ||
+              !nextSession ||
+              tuneToken.current !== token ||
+              currentRef.current?.id !== sourceTarget.id
+            ) {
+              nextSession?.stop();
+              finishSeek(false);
+              return;
+            }
+            transcodeSessionRef.current = nextSession;
+            const totalDurationSeconds =
+              nextSession.durationSecs ?? sourceTarget.durationSeconds ?? null;
+            activeTimelineRef.current = {
+              baseOffsetSeconds: nextSession.startTime,
+              totalDurationSeconds,
+            };
+            transcodeHeartbeatTimer.current = window.setInterval(() => {
+              void nextSession.heartbeat();
+            }, TRANSCODE_HEARTBEAT_MS);
+
+            const restartedTarget: PlaybackTarget = {
+              ...sourceTarget,
+              url: nextSession.playlistUrl,
+              resumeAt: undefined,
+            };
+            currentRef.current = restartedTarget;
+            setCurrent(restartedTarget);
+            faultRef.current = "";
+            setFault("");
+            setPaused(false);
+            setBusy(true);
+            setWaited(0);
+            setPosition(nextSession.startTime);
+            setDuration(totalDurationSeconds);
+            announced.current = "";
+            tuneTo(restartedTarget, true);
+            finishSeek(true);
+          });
+        }, TRANSCODE_SEEK_DEBOUNCE_MS);
+      });
+    },
+    [stopTranscodeSession, tuneTo],
+  );
+
+  const seek = useCallback(
+    async (deltaSeconds: number) => {
+      if (currentRef.current?.mode !== "finite" || !Number.isFinite(deltaSeconds)) return false;
+      if (transcodeSessionRef.current?.seekMode === "restart") {
+        const base =
+          transcodePendingTargetRef.current ??
+          player.current?.getPosition() ??
+          transcodeSessionRef.current.startTime;
+        return scheduleTranscodeRestartSeek(base + deltaSeconds);
+      }
+      const moved = (await player.current?.seekBy(deltaSeconds)) ?? false;
+      if (moved) {
+        setPosition(player.current?.getPosition() ?? null);
+        setDuration(player.current?.getDuration() ?? null);
+      }
+      return moved;
+    },
+    [scheduleTranscodeRestartSeek],
+  );
 
   const seekTo = useCallback(
     async (targetSeconds: number) => {
-      if (currentRef.current?.mode !== "finite") return false;
+      if (currentRef.current?.mode !== "finite" || !Number.isFinite(targetSeconds)) return false;
+      if (transcodeSessionRef.current?.seekMode === "restart") {
+        return scheduleTranscodeRestartSeek(targetSeconds);
+      }
       const currentPos = player.current?.getPosition() ?? 0;
       return seek(targetSeconds - currentPos);
     },
-    [seek],
+    [scheduleTranscodeRestartSeek, seek],
   );
 
   const setMuted = useCallback((muted: boolean) => {
@@ -801,12 +1315,31 @@ export function useTuner(options: TunerOptions): Tuner {
   const getStats = useCallback(() => player.current?.getStats() ?? null, []);
 
   const setAudioTrack = useCallback((index: number) => {
+    const track = audioTracksRef.current.find((item) => item.index === index);
+    if (track && track.language !== "und") {
+      selectedAudioPrefRef.current = track.language;
+    }
     player.current?.setAudioTrack(index);
   }, []);
 
-  const setSubtitleTrack = useCallback((index: number) => {
-    player.current?.setSubtitleTrack(index);
-  }, []);
+  const setSubtitleTrack = useCallback(
+    (index: number) => {
+      if (index === -1) {
+        selectedSubPrefRef.current = "off";
+      } else {
+        const track = subtitleTracksRef.current.find((item) => item.index === index);
+        if (track && track.language !== "und") {
+          selectedSubPrefRef.current = track.language;
+        }
+      }
+      if (jsSubtitleModeRef.current) {
+        activateJsSubtitleTrack(index);
+        return;
+      }
+      player.current?.setSubtitleTrack(index);
+    },
+    [activateJsSubtitleTrack],
+  );
 
   return {
     current,

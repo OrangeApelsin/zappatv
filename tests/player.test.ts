@@ -1007,3 +1007,113 @@ test("inspectTracks automatically selects preferred audio and subtitle tracks wh
   useSettings.getState().set("preferredAudioLanguage", "none");
   useSettings.getState().set("preferredSubtitleLanguage", "none");
 });
+
+test("native prepare failures extract symbolic and numeric codes without leaking URLs", () => {
+  player.play("http://example.invalid/movie/1.mp4", undefined, "finite");
+  av.prepared!.fail({
+    name: "UnknownError",
+    message: "NOT_SUPPORTED_FORMAT https://user:pass@private.invalid/movie/1.mp4",
+  });
+  expect(codes()).toEqual(["prepare/IDLE: NOT_SUPPORTED_FORMAT"]);
+
+  player.play("http://example.invalid/movie/2.mp4", undefined, "finite");
+  av.prepared!.fail({ name: "WebAPIError", code: 1001 });
+  expect(codes().at(-1)).toBe("prepare/IDLE: WebAPIError (1001)");
+
+  player.play("http://example.invalid/movie/3.mp4", undefined, "finite");
+  (av.listener!.onevent as (...args: unknown[]) => void)(
+    "PLAYER_MSG_ERROR_EVENT",
+    "PLAYER_ERROR_NOT_SUPPORTED_FILE",
+  );
+  av.prepared!.fail(undefined);
+  expect(codes().at(-1)).toBe("prepare/IDLE: PLAYER_ERROR_NOT_SUPPORTED_FILE");
+  expect(playbackFailureCode("-1 https://secret.invalid/path/999.mp4")).toBe("NATIVE_ERROR_-1");
+});
+
+test("transcode timeline offsets report global position/duration and stream-local AVPlay seek", async () => {
+  av.getDuration = () => 180_000; // rolling window reported by AVPlay
+  av.getCurrentTime = () => 45_000;
+  let soughtTo = -1;
+  let jumpedForward = -1;
+  av.seekTo = (ms: number, ok?: () => void) => {
+    soughtTo = ms;
+    ok?.();
+  };
+  av.jumpForward = (ms: number, ok?: () => void) => {
+    jumpedForward = ms;
+    ok?.();
+  };
+
+  player.play("http://example.invalid/api/player/transcode/sid/index.m3u8", 5, "finite", 0, {
+    baseOffsetSeconds: 600,
+    totalDurationSeconds: 2823,
+  });
+  av.prepared?.ok();
+
+  expect(player.getPosition()).toBe(645);
+  expect(player.getDuration()).toBe(2823);
+
+  // Relative forward delta while PLAYING uses jumpForward(35s)
+  const jumped = await player.seekTo(680);
+  expect(jumped).toBe(true);
+  expect(jumpedForward).toBe(35_000);
+
+  // Clamped or READY seek uses stream-local seekTo((2823 - 600) * 1000) rather than global*1000
+  const clamped = await player.seekTo(5000);
+  expect(clamped).toBe(true);
+  expect(soughtTo).toBe((2823 - 600) * 1000);
+
+  player.silenceNativeSubtitles();
+  expect(av.calls).toContain("setSilentSubtitle:true");
+  player.stop();
+  expect(player.getDuration()).toBe(180);
+});
+
+test("sv/en/ar audio and subtitle selection prefers AC3 5.1 and unmutes native subtitles", () => {
+  useSettings.getState().set("preferredAudioLanguage", "ara");
+  useSettings.getState().set("preferredSubtitleLanguage", "swe");
+
+  av.getTotalTrackInfo = () => [
+    {
+      type: "AUDIO",
+      index: 0,
+      extra_info: JSON.stringify({ language: "eng", fourcc: "ac-3", channels: 6 }),
+    },
+    {
+      type: "AUDIO",
+      index: 1,
+      extra_info: JSON.stringify({ language: "ara", fourcc: "ac3", channels: 6 }),
+    },
+    {
+      type: "TEXT",
+      index: 2,
+      extra_info: JSON.stringify({ language: "eng", fourcc: "vtt" }),
+    },
+    {
+      type: "TEXT",
+      index: 3,
+      extra_info: JSON.stringify({ language: "swe", fourcc: "vtt" }),
+    },
+    {
+      type: "TEXT",
+      index: 4,
+      extra_info: JSON.stringify({ language: "ara", fourcc: "vtt" }),
+    },
+  ];
+
+  player.play("http://example.invalid/api/player/transcode/sid/index.m3u8", 5, "finite");
+  av.prepared?.ok();
+
+  expect(player.getAudioTracks()).toEqual([
+    { index: 0, language: "eng", label: "English (AC3)", format: "AC3", channels: 6 },
+    { index: 1, language: "ara", label: "Arabic (AC3)", format: "AC3", channels: 6 },
+  ]);
+  expect(player.getCurrentAudioTrack()).toBe(1);
+  expect(player.getCurrentSubtitleTrack()).toBe(3);
+  expect(av.calls).toContain("setSilentSubtitle:false");
+  expect(av.calls).toContain("setSelectTrack:TEXT,3");
+  assert.equal(formatAudioCodec("ec3"), "E-AC3");
+
+  useSettings.getState().set("preferredAudioLanguage", "none");
+  useSettings.getState().set("preferredSubtitleLanguage", "none");
+});

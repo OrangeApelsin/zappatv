@@ -93,7 +93,7 @@ const REASONS: { match: RegExp; reason: Reason }[] = [
     },
   },
   {
-    match: /NOT_SUPPORTED_FILE|CODEC|manifestParsing|manifestIncompatible/i,
+    match: /NOT_SUPPORTED_FILE|NOT_SUPPORTED_FORMAT|CODEC|manifestParsing|manifestIncompatible/i,
     reason: {
       why: "This channel sends a format the TV cannot decode.",
       fix: "Nothing here will fix it. Try another channel.",

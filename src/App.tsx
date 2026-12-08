@@ -2203,6 +2203,9 @@ export default function App() {
           group: categoryName,
           logo: ("logo" in selection.item && selection.item.logo) ? selection.item.logo : "",
           url,
+          ...("durationSeconds" in selection.item && selection.item.durationSeconds
+            ? { durationSeconds: selection.item.durationSeconds }
+            : {}),
           ...(progress &&
           isResumableProgress(progress) &&
           !isWatched(selection.item.key) &&
@@ -5160,9 +5163,16 @@ export default function App() {
           onSelectMovies={() => {
             vodReturnView.current = "home";
             changeContent("movie");
-            useVodBrowse
-              .getState()
-              .update("movie", { query: "", searchOpen: false, searchReturn: null });
+            useVodBrowse.getState().update("movie", {
+              selectedGroup: null,
+              favouritesOnly: false,
+              resumeOnly: false,
+              categoryIndex: 0,
+              focusZone: "categories",
+              query: "",
+              searchOpen: false,
+              searchReturn: null,
+            });
             setGridMode(true);
             setActiveMovie(null);
             setActiveSeries(null);
@@ -5175,9 +5185,16 @@ export default function App() {
           onSelectSeries={() => {
             vodReturnView.current = "home";
             changeContent("series");
-            useVodBrowse
-              .getState()
-              .update("series", { query: "", searchOpen: false, searchReturn: null });
+            useVodBrowse.getState().update("series", {
+              selectedGroup: null,
+              favouritesOnly: false,
+              resumeOnly: false,
+              categoryIndex: 0,
+              focusZone: "categories",
+              query: "",
+              searchOpen: false,
+              searchReturn: null,
+            });
             setGridMode(true);
             setActiveMovie(null);
             setActiveSeries(null);

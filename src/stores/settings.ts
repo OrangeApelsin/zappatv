@@ -289,9 +289,12 @@ export function findMatchingTrackIndex<T extends { index: number; language: stri
   preferredLanguageId: string | undefined,
 ): number | undefined {
   if (!preferredLanguageId || preferredLanguageId === "none") return undefined;
-  const pref = PREFERRED_LANGUAGES.find((l) => l.id === preferredLanguageId);
-  if (!pref?.codes.length) return undefined;
-  const codes = new Set(pref.codes.map((c) => c.toLowerCase()));
+  const normalized = preferredLanguageId.toLowerCase().trim();
+  const pref = PREFERRED_LANGUAGES.find(
+    (l) => l.id === normalized || (l.codes as readonly string[]).includes(normalized),
+  );
+  const candidateCodes = pref?.codes.length ? pref.codes : [normalized];
+  const codes = new Set(candidateCodes.map((c) => c.toLowerCase()));
 
   // 1. Direct language code match
   const direct = tracks.find((t) => codes.has(t.language.toLowerCase().trim()));
@@ -302,8 +305,8 @@ export function findMatchingTrackIndex<T extends { index: number; language: stri
     const lowerLabel = t.label.toLowerCase();
     const lowerLang = t.language.toLowerCase();
     return (
-      pref.codes.some((c) => lowerLang.includes(c) || lowerLabel.includes(c)) ||
-      lowerLabel.includes(pref.id)
+      candidateCodes.some((c) => lowerLang.includes(c) || lowerLabel.includes(c)) ||
+      (pref ? lowerLabel.includes(pref.id) : false)
     );
   });
   if (labelMatch) return labelMatch.index;
