@@ -384,6 +384,13 @@ export class Player {
   private progress: number | undefined;
   private lastPosition = -1;
   private stalledFor = 0;
+  private buffering = false;
+  private videoFreezeFor = 0;
+  private audioMissingFor = 0;
+  private hadLiveAudio = false;
+  private baselineFrames: number | null = null;
+  private lastFrames: number | null = null;
+  private framesAdvancingSeen = false;
   private muteBeforeSettings: boolean | null = null;
   private switches = 0;
   private lastBitrate = "";
@@ -416,12 +423,17 @@ export class Player {
       window.clearInterval(this.progress);
       this.progress = undefined;
     }
+    if (e.type === "buffering") {
+      this.buffering = true;
+    }
     if (e.type === "playing") {
+      this.buffering = false;
       setScreenSaverState(true);
       // A picture has arrived, so from here the question stops being whether it will start and
       // becomes whether it is still moving.
       this.watchProgress();
     } else if (e.type === "ended" || e.type === "error") {
+      this.buffering = false;
       setScreenSaverState(false);
     }
     this.sink(e);
@@ -479,10 +491,75 @@ export class Player {
    * permanent control on screen for something that happens rarely, and no help at all to
    * anybody who did not know what the button was for.
    */
+  private readLiveHealth(): { hasVideo: boolean; hasAudio: boolean; totalFrames: number | null } {
+    let hasVideo = false;
+    let hasAudio = false;
+    let totalFrames: number | null = null;
+    try {
+      const av = window.webapis?.avplay;
+      if (!av) return { hasVideo, hasAudio, totalFrames };
+      for (const track of av.getCurrentStreamInfo?.() ?? []) {
+        if (track.type === "VIDEO") hasVideo = true;
+        else if (track.type === "AUDIO") hasAudio = true;
+      }
+      const rawFrames = nonNegative(av.getStreamingProperty?.("TOTAL_FRAMES"));
+      if (rawFrames !== undefined) totalFrames = rawFrames;
+    } catch {
+      // Some firmwares restrict stream or property queries mid-transition; ignore safely.
+    }
+    return { hasVideo, hasAudio, totalFrames };
+  }
+
+  private checkLiveDecoderHealth(): boolean {
+    const health = this.readLiveHealth();
+    if (health.hasAudio) {
+      this.hadLiveAudio = true;
+      this.audioMissingFor = 0;
+    } else if (this.hadLiveAudio && health.hasVideo) {
+      this.audioMissingFor += STALL_TICK_MS;
+    } else {
+      this.audioMissingFor = 0;
+    }
+
+    if (health.hasVideo && health.totalFrames !== null) {
+      if (this.baselineFrames === null) {
+        this.baselineFrames = health.totalFrames;
+        this.lastFrames = health.totalFrames;
+      } else {
+        if (health.totalFrames > this.baselineFrames) {
+          this.framesAdvancingSeen = true;
+        }
+        if (this.lastFrames !== null && health.totalFrames > this.lastFrames) {
+          this.lastFrames = health.totalFrames;
+          this.videoFreezeFor = 0;
+        } else if (this.lastFrames !== null && health.totalFrames < this.lastFrames) {
+          this.lastFrames = health.totalFrames;
+          this.videoFreezeFor = 0;
+        } else if (this.framesAdvancingSeen) {
+          this.videoFreezeFor += STALL_TICK_MS;
+        }
+      }
+    } else {
+      this.videoFreezeFor = 0;
+    }
+
+    return this.videoFreezeFor >= STALL_LIMIT_MS || this.audioMissingFor >= STALL_LIMIT_MS;
+  }
+
   private watchProgress() {
     window.clearInterval(this.progress);
     this.stalledFor = 0;
+    this.videoFreezeFor = 0;
+    this.audioMissingFor = 0;
     this.lastPosition = this.getPosition() ?? -1;
+    if (this.mode === "live" && onTizen()) {
+      const initial = this.readLiveHealth();
+      if (initial.hasAudio) this.hadLiveAudio = true;
+      if (initial.hasVideo && initial.totalFrames !== null) {
+        if (this.baselineFrames === null) this.baselineFrames = initial.totalFrames;
+        this.lastFrames = initial.totalFrames;
+      }
+    }
 
     this.progress = window.setInterval(() => {
       if (this.held || this.seeking) return; // paused or seeking on purpose is not a stall
@@ -492,6 +569,11 @@ export class Player {
       if (now > this.lastPosition + 0.1) {
         this.lastPosition = now;
         this.stalledFor = 0;
+        if (this.mode === "live" && onTizen() && !this.buffering && this.checkLiveDecoderHealth()) {
+          window.clearInterval(this.progress);
+          this.progress = undefined;
+          this.fail("STALLED");
+        }
         return;
       }
       this.stalledFor += STALL_TICK_MS;
@@ -550,6 +632,13 @@ export class Player {
     this.teardown(false);
     this.failed = false;
     this.held = false;
+    this.buffering = false;
+    this.videoFreezeFor = 0;
+    this.audioMissingFor = 0;
+    this.hadLiveAudio = false;
+    this.baselineFrames = null;
+    this.lastFrames = null;
+    this.framesAdvancingSeen = false;
     this.mode = mode;
     this.baseOffsetSeconds =
       mode === "finite" &&
@@ -960,6 +1049,7 @@ export class Player {
 
   setAudioTrack(index: number): void {
     this.currentAudioIndex = index;
+    this.audioMissingFor = 0;
     if (onTizen()) {
       try {
         window.webapis?.avplay?.setSelectTrack?.("AUDIO", index);
@@ -1325,6 +1415,13 @@ export class Player {
     this.progress = undefined;
     this.held = false;
     this.seeking = false;
+    this.buffering = false;
+    this.videoFreezeFor = 0;
+    this.audioMissingFor = 0;
+    this.hadLiveAudio = false;
+    this.baselineFrames = null;
+    this.lastFrames = null;
+    this.framesAdvancingSeen = false;
     if (release) {
       this.baseOffsetSeconds = 0;
       this.totalDurationSeconds = null;

@@ -274,14 +274,52 @@ test("finite timing is exposed and completion does not retry", () => {
   expect(playerMock.instances[0].play).toHaveBeenCalledTimes(1);
 });
 
-test("live completion remains an error and retains automatic retry", () => {
+test("live ended reconnects seamlessly in 250ms without raising fault or burning retry budget across healthy recoveries", async () => {
   const { result } = mount(false);
   act(() => result.current.start(live));
-  act(() => playerMock.instances[0].emit({ type: "ended" }));
-  expect(result.current.fault).toBe("STREAM_ENDED");
+  const engine = playerMock.instances[0];
 
-  act(() => vi.advanceTimersByTime(4_000));
-  expect(playerMock.instances[0].play).toHaveBeenCalledTimes(2);
+  // Five server-initiated timeline resets separated by >= 5s of healthy playback
+  for (let reset = 1; reset <= 5; reset += 1) {
+    act(() => engine.emit({ type: "playing" }));
+    await act(() => vi.advanceTimersByTimeAsync(5_500));
+    act(() => engine.emit({ type: "ended" }));
+
+    expect(result.current.fault).toBe("");
+    expect(result.current.busy).toBe(true);
+    expect(result.current.attempt).toBe(0);
+
+    await act(() => vi.advanceTimersByTimeAsync(249));
+    expect(engine.play).toHaveBeenCalledTimes(reset);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(engine.play).toHaveBeenCalledTimes(reset + 1);
+    expect(result.current.attempt).toBe(0);
+    expect(result.current.fault).toBe("");
+  }
+});
+
+test("rapid back-to-back live ended loops without recovery escalate to bounded STREAM_ENDED backoff", async () => {
+  const { result } = mount(false);
+  act(() => result.current.start(live));
+  const engine = playerMock.instances[0];
+
+  // First ended without playing tries a fast 250ms reconnect
+  act(() => engine.emit({ type: "ended" }));
+  expect(result.current.fault).toBe("");
+  expect(result.current.busy).toBe(true);
+  await act(() => vi.advanceTimersByTimeAsync(250));
+  expect(engine.play).toHaveBeenCalledTimes(2);
+
+  // Back-to-back ended (< 3s) without >= 5s playing escalates to STREAM_ENDED + 4s backoff
+  act(() => engine.emit({ type: "ended" }));
+  expect(result.current.fault).toBe("STREAM_ENDED");
+  expect(result.current.busy).toBe(false);
+
+  await act(() => vi.advanceTimersByTimeAsync(3_999));
+  expect(engine.play).toHaveBeenCalledTimes(2);
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(engine.play).toHaveBeenCalledTimes(3);
+  expect(result.current.attempt).toBe(1);
 });
 
 // Owner policy: budget actual reconnects over a rolling five minutes, not a channel lifetime.
