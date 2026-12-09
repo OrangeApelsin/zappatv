@@ -99,6 +99,11 @@ export const httpFallback = (
  */
 export const RETRY_DELAYS_MS = [4000, 8000, 15000];
 export const RETRY_WINDOW_MS = 5 * 60 * 1000;
+export const LIVE_END_RECONNECT_DELAY_MS = 250;
+export const LIVE_END_HEALTHY_MS = 5000;
+export const LIVE_END_RAPID_GAP_MS = 3000;
+export const LIVE_END_LOOP_WINDOW_MS = 15000;
+export const LIVE_END_MAX_FAST_LOOPS = 2;
 
 type TuneItem = Channel | PlaybackTarget;
 
@@ -223,6 +228,10 @@ export function useTuner(options: TunerOptions): Tuner {
   const previewRef = useRef<PlaybackTarget | null>(null);
   const zapTimer = useRef<number | undefined>(undefined);
   const retryTimer = useRef<number | undefined>(undefined);
+  const liveReconnectTimer = useRef<number | undefined>(undefined);
+  const livePlayingAtRef = useRef(0);
+  const liveFastEndedHistoryRef = useRef<number[]>([]);
+  const retuneRef = useRef<(automatic?: boolean) => void>(() => {});
   const transcodeFallbackTried = useRef("");
   const transcodeSourceTargetRef = useRef<PlaybackTarget | null>(null);
   const transcodeSessionRef = useRef<TranscodeFallbackSession | null>(null);
@@ -433,6 +442,9 @@ export function useTuner(options: TunerOptions): Tuner {
       if (e.type === "playing") {
         faultRef.current = "";
         window.clearTimeout(retryTimer.current);
+        if (currentRef.current?.mode === "live" && livePlayingAtRef.current === 0) {
+          livePlayingAtRef.current = Date.now();
+        }
         setRetryIn(0);
         setBusy(false);
         setFilling(null);
@@ -591,7 +603,50 @@ export function useTuner(options: TunerOptions): Tuner {
         hooks.current.onFault();
         return;
       }
+      if (e.type === "ended" && currentRef.current?.mode === "live") {
+        const target = currentRef.current;
+        const token = tuneToken.current;
+        const now = Date.now();
+        const playedForMs = livePlayingAtRef.current > 0 ? now - livePlayingAtRef.current : 0;
+        const healthyPlayback = playedForMs >= LIVE_END_HEALTHY_MS;
+        liveFastEndedHistoryRef.current = healthyPlayback
+          ? []
+          : liveFastEndedHistoryRef.current.filter((at) => now - at < LIVE_END_LOOP_WINDOW_MS);
+        const fastHistory = liveFastEndedHistoryRef.current;
+        const prevUnhealthy = fastHistory[fastHistory.length - 1];
+        const rapidBackToBack =
+          prevUnhealthy !== undefined && now - prevUnhealthy < LIVE_END_RAPID_GAP_MS;
+        const escalate =
+          !healthyPlayback &&
+          (rapidBackToBack || liveFastEndedHistoryRef.current.length >= LIVE_END_MAX_FAST_LOOPS);
+
+        if (!escalate) {
+          if (!healthyPlayback) liveFastEndedHistoryRef.current.push(now);
+          window.clearTimeout(liveReconnectTimer.current);
+          faultRef.current = "";
+          setFault("");
+          setPaused(false);
+          setFilling(null);
+          setRetryIn(0);
+          setBusy(true);
+          liveReconnectTimer.current = window.setTimeout(() => {
+            liveReconnectTimer.current = undefined;
+            if (
+              document.hidden ||
+              tuneToken.current !== token ||
+              currentRef.current !== target ||
+              currentRef.current?.mode !== "live"
+            ) {
+              return;
+            }
+            retuneRef.current(false);
+          }, LIVE_END_RECONNECT_DELAY_MS);
+          return;
+        }
+      }
       if (e.type === "error") {
+        window.clearTimeout(liveReconnectTimer.current);
+        liveReconnectTimer.current = undefined;
         cancelPendingTranscodeSeek(false);
         stopJsSubtitles();
         jsSubtitleModeRef.current = false;
@@ -614,6 +669,8 @@ export function useTuner(options: TunerOptions): Tuner {
     made.setMuted(mutedRef.current);
     return () => {
       tuneToken.current += 1;
+      window.clearTimeout(liveReconnectTimer.current);
+      liveReconnectTimer.current = undefined;
       cancelPendingTranscodeSeek(false);
       stopJsSubtitles();
       jsSubtitleModeRef.current = false;
@@ -725,6 +782,9 @@ export function useTuner(options: TunerOptions): Tuner {
   const httpFallbackTried = useRef("");
   const tuneTo = useCallback((target: PlaybackTarget, automatic = false) => {
     // Retire native callbacks before awaiting manifest repair for a new tune.
+    window.clearTimeout(liveReconnectTimer.current);
+    liveReconnectTimer.current = undefined;
+    livePlayingAtRef.current = 0;
     player.current?.retire();
     stopJsSubtitles();
     jsSubtitleModeRef.current = false;
@@ -920,6 +980,7 @@ export function useTuner(options: TunerOptions): Tuner {
     },
     [tuneTo],
   );
+  retuneRef.current = retune;
 
   /**
    * Once per channel, ask whether this is the fault we can repair.
@@ -1046,6 +1107,10 @@ export function useTuner(options: TunerOptions): Tuner {
       setResolution(null);
 
       window.clearTimeout(retryTimer.current);
+      window.clearTimeout(liveReconnectTimer.current);
+      liveReconnectTimer.current = undefined;
+      livePlayingAtRef.current = 0;
+      liveFastEndedHistoryRef.current = [];
       window.clearTimeout(zapTimer.current);
       setRetryIn(0);
       attempts.current = 0;
@@ -1082,6 +1147,10 @@ export function useTuner(options: TunerOptions): Tuner {
     // Nothing is playing, so nothing needs a socket listening on the set's loopback address.
     stopRepair();
     window.clearTimeout(retryTimer.current);
+    window.clearTimeout(liveReconnectTimer.current);
+    liveReconnectTimer.current = undefined;
+    livePlayingAtRef.current = 0;
+    liveFastEndedHistoryRef.current = [];
     window.clearTimeout(zapTimer.current);
     httpFallbackTried.current = "";
     transcodeFallbackTried.current = "";

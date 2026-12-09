@@ -417,6 +417,101 @@ test("a picture held on purpose is not a fault", () => {
   assert.deepEqual(codes(), []);
 });
 
+test("live video frame freeze triggers STALLED while getPosition still ticks", () => {
+  let frames = 100;
+  const baseProp = av.getStreamingProperty;
+  av.getStreamingProperty = (key: string) =>
+    key === "TOTAL_FRAMES" ? String(frames) : baseProp(key);
+
+  player.play("http://example.invalid/live.ts", 1, "live");
+  av.prepared?.ok();
+
+  // First 6s: frames advance normally alongside getPosition
+  frames += 75;
+  av.advance(3000);
+  vi.advanceTimersByTime(3_000);
+  frames += 75;
+  av.advance(3000);
+  vi.advanceTimersByTime(3_000);
+  assert.deepEqual(codes(), []);
+
+  // Next 12s: clock still ticks, but TOTAL_FRAMES is frozen
+  for (let i = 0; i < 3; i += 1) {
+    av.advance(3000);
+    vi.advanceTimersByTime(3_000);
+    assert.deepEqual(codes(), []);
+  }
+  av.advance(3000);
+  vi.advanceTimersByTime(3_000);
+  assert.deepEqual(codes(), ["STALLED"]);
+});
+
+test("live audio track disappearing while video advances triggers STALLED after stall limit", () => {
+  let includeAudio = true;
+  const baseInfo = av.getCurrentStreamInfo;
+  av.getCurrentStreamInfo = () =>
+    includeAudio ? baseInfo() : baseInfo().filter((track) => track.type !== "AUDIO");
+
+  player.play("http://example.invalid/live.ts", 1, "live");
+  av.prepared?.ok();
+
+  av.advance(3000);
+  vi.advanceTimersByTime(3_000);
+  assert.deepEqual(codes(), []);
+
+  // Upstream audio breaks while video clock keeps advancing
+  includeAudio = false;
+  for (let i = 0; i < 3; i += 1) {
+    av.advance(3000);
+    vi.advanceTimersByTime(3_000);
+    assert.deepEqual(codes(), []);
+  }
+  av.advance(3000);
+  vi.advanceTimersByTime(3_000);
+  assert.deepEqual(codes(), ["STALLED"]);
+});
+
+test("radio audio-only live stream and brief buffering never false-trigger secondary stall", () => {
+  av.getCurrentStreamInfo = () => [
+    { index: 0, type: "AUDIO", extra_info: JSON.stringify({ FourCC: "AAC" }) },
+  ];
+  av.getStreamingProperty = () => "";
+
+  player.play("http://example.invalid/radio.ts", 1, "live");
+  av.prepared?.ok();
+
+  for (let i = 0; i < 10; i += 1) {
+    av.advance(3000);
+    vi.advanceTimersByTime(3_000);
+  }
+  assert.deepEqual(codes(), []);
+
+  // Brief buffering on video stream resets audio dropout counter on resume
+  let includeAudio = true;
+  av.getCurrentStreamInfo = () =>
+    includeAudio
+      ? [
+          { index: 0, type: "VIDEO", extra_info: JSON.stringify({ Width: 1920, Height: 1080 }) },
+          { index: 1, type: "AUDIO", extra_info: JSON.stringify({ FourCC: "AAC" }) },
+        ]
+      : [{ index: 0, type: "VIDEO", extra_info: JSON.stringify({ Width: 1920, Height: 1080 }) }];
+  player.play("http://example.invalid/live-buf.ts", 1, "live");
+  av.prepared?.ok();
+  av.advance(3000);
+  vi.advanceTimersByTime(3_000);
+  includeAudio = false;
+  av.listener?.onbufferingstart?.();
+  for (let i = 0; i < 6; i += 1) {
+    av.advance(3000);
+    vi.advanceTimersByTime(3_000);
+  }
+  includeAudio = true;
+  av.listener?.onbufferingcomplete?.();
+  av.advance(3000);
+  vi.advanceTimersByTime(3_000);
+  assert.deepEqual(codes(), []);
+});
+
 test("only the first explanation of a failure is kept", () => {
   player.play("http://example.invalid/a.m3u8");
   av.prepared?.fail({ name: "PLAYER_ERROR_CONNECTION_FAILED" });

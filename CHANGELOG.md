@@ -2,6 +2,16 @@
 
 Notable changes, newest first, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.5] - 2026-12-09
+
+### Improved
+
+- **Seamless Live TV Timeline-Reset Recovery (`TICKET-2705`)**: Updated `useTuner` so clean server-initiated live `ended` events from `stream_proxy` keep `busy` and retune seamlessly after `250ms` without raising the fault card or consuming the 3-retries-per-5-minute error budget when playback stayed healthy (`>= 5s`), while escalating rapid back-to-back `< 3s` loops without recovery to bounded `STREAM_ENDED` backoff.
+
+### Fixed
+
+- **Live Decoder Health Monitoring (`TICKET-2705`)**: Extended `watchProgress()` in `src/services/player.ts` during active live Tizen AVPlay playback to detect frozen video frames (`TOTAL_FRAMES` stopping for `12s` after advancing) or unexpected `AUDIO` track disappearance (`12s` while `VIDEO` continues) even when `getCurrentTime()` keeps ticking, while ignoring audio-only radio streams, static frame counters, and brief buffering.
+
 ## [1.4.4] - 2026-12-08
 
 ### Added
